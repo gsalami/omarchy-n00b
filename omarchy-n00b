@@ -2,7 +2,7 @@
 # n00b Modus: Omarchy mit der Maus statt mit der Tastatur.
 #
 # An:  alle Arbeitsflächen mit freien Fenstern (Titelleiste mit −, □, ×),
-#      Dock unten immer sichtbar.
+#      Dock unten immer sichtbar, offene Fenster kommen nach dem Neustart wieder.
 # Aus: stellt genau den Zustand von vorher wieder her.
 #
 # Nutzt nur Omarchys eigene Schalter (Workspace-Layouts, Dock),
@@ -53,6 +53,8 @@ turn_on() {
   touch "$STATE/on"
   # Dock mit Namen beim Überfahren (eigene, angepasste Kopie von Omarchys Dock).
   "$HERE/dock/n00b-dock" an >/dev/null 2>&1 || true
+  # Offene Fenster mitschreiben, damit sie nach dem Neustart wiederkommen.
+  setsid -f "$HERE/n00b-sitzung" merken >/dev/null 2>&1 </dev/null || true
   refresh
   notify "An: Fenster frei verschieben, Knöpfe oben rechts. Unten im Dock: Assistent, Einstellungen und App-Store."
   echo "n00b Modus an."
@@ -75,6 +77,7 @@ turn_off() {
   fi
 
   rm -f "$STATE/on"
+  "$HERE/n00b-sitzung" stopp >/dev/null 2>&1 || true
   "$HERE/dock/n00b-dock" aus >/dev/null 2>&1 || true
   refresh
   notify "Aus: zurück zum normalen Omarchy."

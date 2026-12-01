@@ -9,6 +9,7 @@ Alles Agentische bleibt, nur die Bedienung wird mausfreundlich.
 - Alle Arbeitsflächen mit freien Fenstern statt Kacheln
 - Titelleiste an jedem Fenster: − (ins Dock), □ (maximieren), × (schliessen)
 - Fenster an der Titelleiste verschieben, an den Rändern grösser/kleiner ziehen
+- Nach einem Neustart kommen die offenen Fenster wieder, wie am Mac (siehe «Fenster nach dem Neustart»)
 
 **Dock** (unten, immer sichtbar)
 - Vorne: **Assistent**, **Einstellungen**, **App-Store**, **Bildschirmfoto**, **Ablage**, **Bildschirm senden**, **Teilen**, danach die bisherigen Apps
@@ -39,7 +40,20 @@ Alle drei Fenster folgen dem Omarchy-Theme (Farben aus `colors.toml`, hell/dunke
 und wechseln mit, wenn das Theme oder die Schrift geändert wird.
 
 **Aus** stellt genau den Zustand von vorher wieder her: Layout pro Arbeitsfläche,
-Dock-Position, angepinnte Apps.
+Dock-Position, angepinnte Apps. Das Mitschreiben der offenen Fenster hört dann auf.
+
+## Fenster nach dem Neustart
+Hyprland merkt sich von sich aus nicht, welche Programme offen waren. Darum schreibt
+`n00b-sitzung` im Hintergrund alle 5 Sekunden mit: Programm, Arbeitsfläche, Position, Grösse,
+bei Terminals der Ordner, bei Web-Apps die Adresse (`~/.local/state/omarchy-n00b/sitzung.json`).
+Nach dem Anmelden öffnet es diese Fenster wieder und setzt sie an ihren Platz
+(`hypr/n00b-sitzung.lua`, nur beim Start von Hyprland).
+- Werden es weniger Fenster, zählt das erst nach 20 Sekunden. So überschreibt das Schliessen
+  aller Fenster beim Herunterfahren den Stand nicht.
+- Ein Browser wird nur einmal gestartet und bringt seine Tabs selbst mit; seine Fenster
+  werden danach an ihren alten Platz gesetzt.
+- Terminals kommen im alten Ordner zurück, aber ohne ihren früheren Inhalt.
+- Nur bei eingeschaltetem n00b Modus. Von Hand: `n00b-sitzung zeigen | wiederherstellen | stopp`.
 
 ## Ablage (Scratchpad)
 Omarchys Scratchpad heisst im n00b Modus «Ablage»: ein Platz für Fenster, die man griffbereit
@@ -138,7 +152,7 @@ git clone https://github.com/gsalami/omarchy-n00b ~/Code/omarchy-n00b
 cd ~/Code/omarchy-n00b && ./install.sh --on
 ```
 `--on` schaltet den Modus gleich ein. Kein sudo; für Pakete erscheint Omarchys Passwortfenster. Legt an:
-- `~/.local/bin/omarchy-n00b`, `n00b-app`, `n00b-ablage`, `n00b-ndi` (Verknüpfungen auf dieses Verzeichnis)
+- `~/.local/bin/omarchy-n00b`, `n00b-app`, `n00b-ablage`, `n00b-sitzung`, `n00b-ndi` (Verknüpfungen auf dieses Verzeichnis)
 - `~/.local/bin/n00b-ndi-send` (gebaut) und das Paket `ndi-sdk` (Passwortfenster), siehe «Bildschirm senden»
 - Starter in `~/.local/share/applications/`
 - einen markierten Block in `~/.config/omarchy/extensions/omarchy-menu.jsonc`

@@ -14,6 +14,7 @@ mkdir -p ~/.local/bin ~/.local/share/applications
 ln -sf "$here/omarchy-n00b" ~/.local/bin/omarchy-n00b
 ln -sf "$here/n00b-app" ~/.local/bin/n00b-app
 ln -sf "$here/n00b-ablage" ~/.local/bin/n00b-ablage
+ln -sf "$here/n00b-sitzung" ~/.local/bin/n00b-sitzung
 ln -sf "$here/ndi/n00b-ndi" ~/.local/bin/n00b-ndi
 for f in "$here"/applications/*.desktop; do
   install -m 644 "$f" ~/.local/share/applications/"$(basename "$f")"
@@ -47,11 +48,16 @@ if "n00b-mac-keys" not in s:
     s = s.rstrip("\n") + '\n\n-- n00b Modus: Tastenkürzel wie am Mac (nur wenn der Modus an ist)\npcall(require, "hypr.n00b-mac-keys")\n'
 p.write_text(s)
 PY
+# Nach dem Neustart die offenen Fenster wieder öffnen (wie am Mac).
+ln -sf "$here/hypr/n00b-sitzung.lua" ~/.config/hypr/n00b-sitzung.lua
+grep -qF 'hypr.n00b-sitzung' ~/.config/hypr/hyprland.lua ||
+  printf '\n-- n00b Modus: offene Fenster nach dem Neustart wieder öffnen\npcall(require, "hypr.n00b-sitzung")\n' >>~/.config/hypr/hyprland.lua
 # Nach Omarchy-Updates das angepasste Dock neu erzeugen.
 mkdir -p ~/.config/omarchy/hooks/post-update.d
 ln -sf "$here/dock/post-update-hook" ~/.config/omarchy/hooks/post-update.d/n00b-dock
 if [[ -f "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-n00b/on" ]]; then "$here/dock/n00b-dock" an >/dev/null 2>&1 || true; fi
 hyprctl reload >/dev/null 2>&1 || true
+if [[ -f "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-n00b/on" ]]; then setsid -f ~/.local/bin/n00b-sitzung merken >/dev/null 2>&1 </dev/null || true; fi
 echo "Installiert. Ein/aus: Omarchy-Menü › n00b Modus, App-Starter «n00b Modus» oder 'omarchy-n00b toggle'."
 # The shell reads new launchers only when it starts; restart it so the dock finds them.
 if omarchy-shell shell ping >/dev/null 2>&1; then omarchy restart shell >/dev/null 2>&1 || true; fi

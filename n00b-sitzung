@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""n00b Modus: offene Fenster nach einem Neustart wieder öffnen, wie am Mac.
+
+  n00b-sitzung start            beim Anmelden: Fenster wiederherstellen, danach mitschreiben
+  n00b-sitzung merken           im Hintergrund mitschreiben, welche Fenster wo offen sind
+  n00b-sitzung wiederherstellen zuletzt gemerkte Fenster öffnen und an ihren Platz setzen
+  n00b-sitzung stopp            Mitschreiben beenden
+  n00b-sitzung zeigen           gemerkte Fenster anzeigen
+
+Gemerkt wird alle paar Sekunden: Programm, Arbeitsfläche, Position und Größe, bei
+Terminals der Ordner. Werden Fenster weniger, zählt das erst, wenn es eine Weile so
+bleibt; so überschreibt das Schließen beim Herunterfahren den Stand nicht.
+Läuft nur, solange der n00b Modus an ist.
+"""
+import json
+import os
+import shlex
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "omarchy-n00b"
+ON = STATE / "on"
+SNAPSHOT = STATE / "sitzung.json"
+PIDFILE = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "n00b-sitzung.pid"
+
+POLL = 5            # Sekunden zwischen zwei Blicken auf die Fenster
+SHRINK_STABLE = 20  # so lange müssen weniger Fenster gleich bleiben, bevor sie zählen
+RESTORE_WAIT = 45   # so lange warten wir höchstens auf wieder geöffnete Fenster
+
+TERMINALS = {  # Klasse -> Argument für den Startordner
+    "foot": "--working-directory={}",
+    "Alacritty": "--working-directory={}",
+    "kitty": "--directory={}",
+    "com.mitchellh.ghostty": "--working-directory={}",
+}
+BROWSER_APP_PREFIXES = ("chrome-", "chromium-", "brave-", "msedge-", "vivaldi-", "helium-")
+IGNORE_CLASSES = {"", "xdg-desktop-portal-gtk", "org.freedesktop.impl.portal.desktop.kde"}
+
+
+# Hyprland ------------------------------------------------------------------
+
+def hyprctl_json(what):
+    try:
+        out = subprocess.run(["hyprctl", what, "-j"], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if out.returncode != 0:
+        return None
+    try:
+        return json.loads(out.stdout)
+    except json.JSONDecodeError:
+        return None
+
+
+def dispatch(expr):
+    subprocess.run(["hyprctl", "dispatch", expr], capture_output=True, timeout=5)
+
+
+def lua_str(s):
+    return json.dumps(str(s))
+
+
+# Prozesse --------------------------------------------------------------------
+
+def cmdline(pid):
+    try:
+        return [a for a in Path(f"/proc/{pid}/cmdline").read_bytes().decode(errors="replace").split("\0") if a]
+    except OSError:
+        return []
+
+
+def children(pid):
+    kids = []
+    try:
+        for task in Path(f"/proc/{pid}/task").iterdir():
+            kids += (task / "children").read_text().split()
+    except OSError:
+        pass
+    return kids
+
+
+def terminal_cwd(pid):
+    """Ordner der Shell im Terminal (erstes Kind), sonst der des Terminals selbst."""
+    for kid in children(pid) + [str(pid)]:
+        try:
+            return os.readlink(f"/proc/{kid}/cwd")
+        except OSError:
+            continue
+    return None
+
+
+def webapp_url(cls):
+    """Chromium-Web-App-Klasse wie chrome-app.hey.com__-Default zurück in eine URL."""
+    for prefix in BROWSER_APP_PREFIXES:
+        if cls.startswith(prefix) and "-" in cls[len(prefix):]:
+            core = cls[len(prefix):].rsplit("-", 1)[0]
+            host, _, path = core.partition("_")
+            if "." not in host:
+                return None
+            return "https://" + host + path.replace("_", "/")
+    return None
+
+
+# Merken ----------------------------------------------------------------------
+
+def snapshot():
+    clients = hyprctl_json("clients")
+    if clients is None:
+        return None
+    windows = []
+    for c in clients:
+        cls = c.get("class") or ""
+        pid = c.get("pid") or 0
+        if cls in IGNORE_CLASSES or pid <= 0 or not c.get("mapped", True):
+            continue
+        argv = cmdline(pid)
+        if not argv:
+            continue
+        w = {
+            "class": cls,
+            "title": c.get("title") or "",
+            "workspace": (c.get("workspace") or {}).get("name") or "1",
+            "floating": bool(c.get("floating")),
+            "at": c.get("at"),
+            "size": c.get("size"),
+            "pid": pid,
+            "argv": argv,
+        }
+        if cls in TERMINALS:
+            w["cwd"] = terminal_cwd(pid)
+        url = webapp_url(cls)
+        if url:
+            w["webapp"] = url
+        windows.append(w)
+    return windows
+
+
+def signature(windows):
+    return json.dumps([[w["class"], w["workspace"], w["floating"], w["at"], w["size"], w.get("cwd")]
+                       for w in sorted(windows, key=lambda w: (w["class"], w["title"]))])
+
+
+def save(windows):
+    STATE.mkdir(parents=True, exist_ok=True)
+    tmp = SNAPSHOT.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"saved": time.time(), "windows": windows}, ensure_ascii=False, indent=1))
+    tmp.replace(SNAPSHOT)
+
+
+def load():
+    try:
+        return json.loads(SNAPSHOT.read_text()).get("windows", [])
+    except (OSError, json.JSONDecodeError):
+        return []
+
+
+def watch():
+    PIDFILE.write_text(str(os.getpid()))
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    saved = load()
+    saved_sig = signature(saved)
+    shrink_sig, shrink_since = None, 0.0
+    while ON.exists():
+        current = snapshot()
+        if current is not None:  # None: Hyprland ist weg (Herunterfahren) -> nichts anfassen
+            sig = signature(current)
+            if sig == saved_sig:
+                shrink_sig = None
+            elif len(current) >= len(saved):
+                save(current)
+                saved, saved_sig, shrink_sig = current, sig, None
+            elif sig != shrink_sig:
+                shrink_sig, shrink_since = sig, time.monotonic()
+            elif time.monotonic() - shrink_since >= SHRINK_STABLE:
+                save(current)
+                saved, saved_sig, shrink_sig = current, sig, None
+        time.sleep(POLL)
+
+
+def stop():
+    try:
+        pid = int(PIDFILE.read_text())
+        if "n00b-sitzung" in " ".join(cmdline(pid)):
+            os.kill(pid, signal.SIGTERM)
+    except (OSError, ValueError):
+        pass
+    PIDFILE.unlink(missing_ok=True)
+
+
+def running():
+    try:
+        pid = int(PIDFILE.read_text())
+        return "n00b-sitzung" in " ".join(cmdline(pid))
+    except (OSError, ValueError):
+        return False
+
+
+# Wiederherstellen ------------------------------------------------------------
+
+def launch_command(w):
+    if w.get("webapp"):
+        return ["omarchy-launch-webapp", w["webapp"]]
+    argv = list(w["argv"])
+    fmt = TERMINALS.get(w["class"])
+    if fmt and w.get("cwd") and os.path.isdir(w["cwd"]) and len(argv) == 1:
+        argv.append(fmt.format(w["cwd"]))
+    return ["uwsm-app", "--"] + argv
+
+
+def place(address, w):
+    win = lua_str("address:" + address)
+    dispatch(f"hl.dsp.window.move({{ workspace = {lua_str(w['workspace'])}, follow = false, window = {win} }})")
+    if w.get("floating") and w.get("at") and w.get("size"):
+        dispatch(f"hl.dsp.window.float({{ action = \"on\", window = {win} }})")
+        (x, y), (wd, ht) = w["at"], w["size"]
+        dispatch(f"hl.dsp.window.resize({{ window = {win}, x = {int(wd)}, y = {int(ht)} }})")
+        dispatch(f"hl.dsp.window.move({{ window = {win}, x = {int(x)}, y = {int(y)} }})")
+    elif not w.get("floating"):
+        dispatch(f"hl.dsp.window.float({{ action = \"off\", window = {win} }})")
+
+
+def restore():
+    windows = load()
+    if not windows:
+        return
+    before = hyprctl_json("clients") or []
+    known = {c["address"] for c in before}
+    present = {c.get("class") for c in before}
+
+    # Ein Start pro Programm (ein Browser bringt seine Fenster selbst mit),
+    # Terminals und Web-Apps einzeln.
+    launches = {}
+    for i, w in enumerate(windows):
+        if w["class"] in present:
+            continue
+        if w.get("webapp"):
+            key = ("webapp", w["webapp"], i)
+        elif w["class"] in TERMINALS:
+            key = ("term", i)
+        else:
+            key = ("pid", w["pid"])
+        launches.setdefault(key, launch_command(w))
+    for cmd in launches.values():
+        try:
+            subprocess.Popen(cmd, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            pass
+
+    pending = [w for w in windows if w["class"] not in present]
+    deadline = time.monotonic() + RESTORE_WAIT
+    seen_new = {}
+    while pending and time.monotonic() < deadline:
+        time.sleep(0.5)
+        for c in hyprctl_json("clients") or []:
+            addr = c["address"]
+            if addr in known:
+                continue
+            # Neu aufgetaucht: kurz warten, bis Omarchys eigene Platzierung durch ist.
+            if addr not in seen_new:
+                seen_new[addr] = time.monotonic()
+                continue
+            if time.monotonic() - seen_new[addr] < 0.8:
+                continue
+            cls, title = c.get("class") or "", c.get("title") or ""
+            match = next((w for w in pending if w["class"] == cls and w["title"] == title), None) \
+                or next((w for w in pending if w["class"] == cls), None)
+            known.add(addr)
+            if match:
+                pending.remove(match)
+                place(addr, match)
+
+
+def show():
+    for w in load():
+        extra = w.get("webapp") or w.get("cwd") or ""
+        print(f"{w['workspace']:>12}  {w['class']:<28} {w['title'][:40]:<40} {extra}")
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd == "start":
+        if not ON.exists():
+            return
+        stop()
+        time.sleep(2)  # Oberfläche und Dock zuerst hochkommen lassen
+        restore()
+        watch()
+    elif cmd == "merken":
+        if running():
+            return
+        watch()
+    elif cmd == "wiederherstellen":
+        restore()
+    elif cmd == "stopp":
+        stop()
+    elif cmd == "zeigen":
+        show()
+    else:
+        print(__doc__.split("\n\n")[1])
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()
