@@ -180,8 +180,10 @@ for i = 0, 9 do
   local digit = tostring((i + 1) % 10)
   add("SUPER + code:" .. (10 + i), "⌘" .. digit .. " (Tab " .. digit .. ")", app_key(digit))
 end
-add("SUPER + minus", "Verkleinern (⌘-)", app_key("minus"))
-add("SUPER + SHIFT + code:10", "Vergrössern (⌘+)", send("CTRL", "plus"))
+-- Zoom over the keypad keys: Hyprland has no key named "plus", and Ctrl+Shift+minus is no zoom in
+-- terminals. Ctrl+KP_Add / Ctrl+KP_Subtract zoom in browsers, GTK apps and foot alike.
+add("SUPER + minus", "Verkleinern (⌘-)", send("CTRL", "KP_Subtract"))
+add("SUPER + SHIFT + code:10", "Vergrössern (⌘+)", send("CTRL", "KP_Add"))
 add("SUPER + comma", "Einstellungen der App (⌘,)", app_key("comma"))
 
 -- windows and apps
