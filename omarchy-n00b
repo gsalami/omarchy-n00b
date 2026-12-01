@@ -1,0 +1,80 @@
+#!/bin/bash
+# n00b Modus: Omarchy mit der Maus statt mit der Tastatur.
+#
+# An:  alle Arbeitsflächen mit freien Fenstern (Titelleiste mit −, □, ×),
+#      Dock unten immer sichtbar, Fenster-Knöpfe auch in GTK-Apps.
+# Aus: stellt genau den Zustand von vorher wieder her.
+#
+# Nutzt nur Omarchys eigene Schalter (Workspace-Layouts, Dock, gsettings),
+# deshalb laufen Omarchy-Updates normal weiter.
+#
+# Aufruf: omarchy-n00b on | off | toggle | status
+
+set -euo pipefail
+
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-n00b"
+LAYOUTS="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/workspace-layouts"
+BACKUP="$STATE/backup"
+BUTTONS="appmenu:minimize,maximize,close"
+
+is_on() { [[ -f $STATE/on ]]; }
+
+notify() { notify-send -a "n00b Modus" -i input-mouse "n00b Modus" "$1" 2>/dev/null || true; }
+
+refresh() {
+  omarchy-restart-hyprctl
+  omarchy-shell -q omarchy.workspaces refresh 2>/dev/null || true
+  omarchy-shell -q omarchy.dock refresh 2>/dev/null || true
+}
+
+turn_on() {
+  if is_on; then echo "n00b Modus ist schon an."; return; fi
+  mkdir -p "$BACKUP" "$LAYOUTS"
+
+  # Vorher-Zustand sichern.
+  rm -rf "$BACKUP/layouts"
+  cp -a "$LAYOUTS" "$BACKUP/layouts"
+  gsettings get org.gnome.desktop.wm.preferences button-layout >"$BACKUP/button-layout" 2>/dev/null || echo "''" >"$BACKUP/button-layout"
+  omarchy dock autohide >"$BACKUP/dock-autohide" 2>/dev/null || echo off >"$BACKUP/dock-autohide"
+  omarchy dock position >"$BACKUP/dock-position" 2>/dev/null || echo bottom >"$BACKUP/dock-position"
+
+  # Alle Arbeitsflächen frei schwebend, auch die, die schon Fenster haben.
+  rm -f "$LAYOUTS"/[0-9]*.lua
+  printf 'o.workspace_mode({ default = "floating" })\n' >"$LAYOUTS/default.lua"
+
+  gsettings set org.gnome.desktop.wm.preferences button-layout "$BUTTONS" 2>/dev/null || true
+  omarchy dock autohide off >/dev/null 2>&1 || true
+  omarchy dock position bottom >/dev/null 2>&1 || true
+
+  touch "$STATE/on"
+  refresh
+  notify "An: Fenster frei verschieben, Knöpfe oben rechts, Apps im Dock unten."
+  echo "n00b Modus an."
+}
+
+turn_off() {
+  if ! is_on; then echo "n00b Modus ist schon aus."; return; fi
+
+  if [[ -d $BACKUP/layouts ]]; then
+    rm -rf "$LAYOUTS"
+    cp -a "$BACKUP/layouts" "$LAYOUTS"
+  else
+    rm -f "$LAYOUTS/default.lua"
+  fi
+  gsettings set org.gnome.desktop.wm.preferences button-layout "$(tr -d "'" <"$BACKUP/button-layout" 2>/dev/null)" 2>/dev/null || true
+  omarchy dock autohide "$(cat "$BACKUP/dock-autohide" 2>/dev/null || echo off)" >/dev/null 2>&1 || true
+  omarchy dock position "$(cat "$BACKUP/dock-position" 2>/dev/null || echo bottom)" >/dev/null 2>&1 || true
+
+  rm -f "$STATE/on"
+  refresh
+  notify "Aus: zurück zum normalen Omarchy."
+  echo "n00b Modus aus."
+}
+
+case "${1:-status}" in
+  on) turn_on ;;
+  off) turn_off ;;
+  toggle) if is_on; then turn_off; else turn_on; fi ;;
+  status) if is_on; then echo on; else echo off; exit 1; fi ;;
+  *) echo "Aufruf: omarchy-n00b on|off|toggle|status" >&2; exit 2 ;;
+esac

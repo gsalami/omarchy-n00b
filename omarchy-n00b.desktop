@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=n00b Modus
+GenericName=Maus-Modus ein/aus
+Comment=Freie Fenster mit Titelleisten und Dock (ein/aus)
+Exec=omarchy-n00b toggle
+Icon=input-mouse
+Terminal=false
+Categories=Settings;
+Keywords=maus;mouse;office;einfach;fenster;dock;noob;
