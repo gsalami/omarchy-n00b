@@ -14,6 +14,7 @@ rows = [
     ('"n00b.assistant"', f'{{"icon":"󰭹","label":"Assistent","action":"{app} assistant","description":"Einfach fragen, er erledigt es"}}'),
     ('"n00b.settings"', f'{{"icon":"","label":"Einstellungen","action":"{app} settings","description":"WLAN, Bluetooth, Ton, Drucker"}}'),
     ('"n00b.store"', f'{{"icon":"󰏓","label":"App-Store","action":"{app} store","description":"Programme installieren"}}'),
+    ('"n00b.screenshot"', '{"icon":"\uf030","label":"Bildschirmfoto","action":"omarchy-capture-screenshot smart","description":"Bereich, Fenster oder alles"}'),
 ]
 
 BEGIN, END = "  // omarchy-n00b begin\n", "  // omarchy-n00b end\n"

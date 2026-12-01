@@ -1,0 +1,9 @@
+#!/bin/sh
+# Everything passes through to the real hyprctl (Omarchy's own commands need it), except
+# sending keys or mouse buttons: that is reserved for the guarded computer/server.py.
+self_dir=$(dirname "$(readlink -f "$0")")
+if printf '%s' "$*" | grep -qiE 'send_?key|send_?shortcut|sendkeystate|key_?state|\bpass\b|mouse_?button|click'; then
+  exec "$self_dir/_blocked"
+fi
+PATH=$(printf '%s' "$PATH" | tr ':' '\n' | grep -vxF "$self_dir" | paste -sd:)
+exec hyprctl "$@"

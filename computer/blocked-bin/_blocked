@@ -1,0 +1,5 @@
+#!/bin/sh
+# Stands in for keyboard/mouse tools while the n00b assistant runs, so it can only use the
+# guarded computer tools (computer/server.py), never press keys blindly.
+echo "Gesperrt: Maus und Tastatur nur über die computer-Werkzeuge (screenshot, click, key …) steuern, nie per Befehl. Nicht umgehen; wenn die Werkzeuge nicht gehen, aufhören und es der Person sagen." >&2
+exit 126

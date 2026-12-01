@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Name=Bildschirmfoto
+GenericName=Screenshot
+Comment=Bereich, Fenster oder ganzen Bildschirm fotografieren
+Exec=omarchy-capture-screenshot smart
+Icon=org.omarchy.n00b.Screenshot
+Terminal=false
+Categories=Utility;Graphics;
+Keywords=screenshot;bildschirmfoto;foto;aufnahme;bildschirm;capture;
+Actions=Fullscreen;Window;Text;
+
+[Desktop Action Fullscreen]
+Name=Ganzer Bildschirm
+Exec=omarchy-capture-screenshot fullscreen
+
+[Desktop Action Window]
+Name=Ein Fenster
+Exec=omarchy-capture-screenshot windows
+
+[Desktop Action Text]
+Name=Text aus Bild kopieren
+Exec=omarchy-capture-text

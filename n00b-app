@@ -202,6 +202,8 @@ def settings_tiles() -> list[tuple[str, list[tuple[str, str, str, object]]]]:
         ("Geräte", [
             ("audio-volume-high-symbolic", "Ton", "Lautstärke, Lautsprecher, Mikrofon", panel("omarchy.audio")),
             ("video-display-symbolic", "Bildschirm", "Helligkeit, Nachtlicht", panel("omarchy.monitor")),
+            ("camera-photo-symbolic", "Bildschirmfoto", "Bereich, Fenster oder ganzer Bildschirm",
+             lambda: spawn("omarchy-capture-screenshot", "smart")),
             ("printer-symbolic", "Drucker", "Drucker hinzufügen und verwalten",
              (lambda: spawn("system-config-printer")) if has("system-config-printer") else None),
             ("scanner-symbolic", "Scanner", "Dokumente einscannen",
@@ -553,6 +555,16 @@ So arbeitest du:
 - Lösche nie persönliche Dateien und mach nichts, was sich nicht rückgängig machen lässt, ohne ausdrückliche Bestätigung.
 - Programme installiert man am einfachsten mit `omarchy pkg add <paket>` über pkexec oder als Web-App mit `omarchy-webapp-install`. Es gibt auch die App «App-Store» (`n00b-app store`) und «Einstellungen» (`n00b-app settings`), auf die du hinweisen kannst.
 - Wenn etwas schiefgeht, erkläre in einem Satz, was los ist und was die Person tun kann.
+
+Bildschirm bedienen (Werkzeuge «computer»: screenshot, list_windows, focus_window, click, move_mouse, drag, scroll, type_text, key):
+- Nutze sie, wenn etwas nur in einer App mit der Maus geht oder die Person dir etwas zeigen will («Was siehst du?», «Wo klicke ich …?»). Wenn ein Befehl dasselbe kann, nimm den Befehl, das ist schneller und sicherer.
+- Bevor du zum ersten Mal Maus oder Tastatur übernimmst, frag kurz: «Darf ich kurz die Maus übernehmen?». Nur schauen (screenshot, list_windows) darfst du ohne zu fragen, wenn die Person dich um Hilfe mit dem Bildschirm bittet.
+- Arbeitsweise: screenshot → handeln → screenshot zur Kontrolle. Koordinaten sind Bildschirmpunkte wie im Screenshot. Hol die Ziel-App mit focus_window nach vorne; dein eigenes Fenster heisst «Assistent».
+- Bei click, drag, type_text und key immer window angeben (App-Name oder Titel, «dock» für Dock, Leiste und Omarchy-Menüs). Landet die Aktion woanders, wird sie abgebrochen; dann neu schauen, nicht raten.
+- Maus und Tastatur steuerst du AUSSCHLIESSLICH mit diesen Werkzeugen. Nie per Befehl (wtype, ydotool, hyprctl, Tastenkürzel-Skripte), auch nicht als Notlösung. Wenn ein Werkzeug zweimal nicht geht, hör auf und sag es der Person.
+- Chat- und Mail-Apps (Slack, WhatsApp, Signal, Teams, Outlook, Thunderbird, Gmail …) darfst du anschauen, aber nie bedienen. Die Werkzeuge sperren das auch.
+- Tabu: Passwörter, PINs, Zahlungen, Banking, Käufe, Nachrichten oder Mails absenden. Dort hörst du auf und sagst der Person, was sie selbst tun soll. Lösche nichts mit der Maus ohne ausdrückliche Bestätigung.
+- Erzähle in einem kurzen Satz, was du gerade tust, damit die Person mitschauen kann.
 """
 
 EXAMPLES = [
@@ -576,6 +588,24 @@ def markdown_to_pango(text: str) -> str:
     return out
 
 
+COMPUTER_SERVER = HERE / "computer/server.py"
+# Put first on the agent's PATH: wtype & co. refuse there, so input only goes through the guarded server.
+BLOCKED_BIN = HERE / "computer/blocked-bin"
+CODEX_APPROVAL = "approve"  # the tools guard themselves; Codex exec has nobody to ask, so it must not block them
+
+
+def agent_env() -> dict:
+    env = dict(os.environ)
+    if BLOCKED_BIN.is_dir():
+        env["PATH"] = f"{BLOCKED_BIN}{os.pathsep}{env.get('PATH', '')}"
+    return env
+
+COMPUTER_LABELS = {
+    "screenshot": "schaut auf den Bildschirm", "list_windows": "schaut, welche Fenster offen sind",
+    "focus_window": "holt ein Fenster nach vorne", "click": "klickt", "move_mouse": "bewegt die Maus",
+    "drag": "zieht mit der Maus", "scroll": "scrollt", "type_text": "tippt", "key": "drückt eine Taste",
+}
+
 TOOL_LABELS = {
     "Bash": "führt einen Befehl aus", "Read": "liest eine Datei", "Edit": "ändert eine Datei",
     "Write": "schreibt eine Datei", "Grep": "sucht", "Glob": "sucht Dateien", "WebSearch": "sucht im Internet",
@@ -584,7 +614,7 @@ TOOL_LABELS = {
 
 
 CODEX_ITEMS = {"command_execution": "Bash", "file_change": "Edit", "web_search": "WebSearch",
-               "mcp_tool_call": "Skill", "todo_list": "TodoWrite"}
+               "todo_list": "TodoWrite"}
 
 ENGINES = {"claude": "Claude", "codex": "Codex"}
 ASSISTANT_CONFIG = HOME / ".config/omarchy-n00b/assistant.json"
@@ -748,13 +778,22 @@ class Assistant:
             # Codex has no permission prompts in exec mode; full access lets it use pkexec and pacman.
             options = ["--json", "--skip-git-repo-check", "-c", 'sandbox_mode="danger-full-access"',
                        "-c", f"developer_instructions={json.dumps(ASSISTANT_PROMPT)}"]
+            if COMPUTER_SERVER.exists():
+                options += ["-c", f"mcp_servers.computer.command={json.dumps(sys.executable)}",
+                            "-c", f"mcp_servers.computer.args=[{json.dumps(str(COMPUTER_SERVER))}]",
+                            "-c", f"mcp_servers.computer.default_tools_approval_mode={json.dumps(CODEX_APPROVAL)}"]
             if self.session:
                 return ["codex", "exec", "resume", self.session, *options, text]
             return ["codex", "exec", *options, text]
+        tools = ["Bash", "Read", "Grep", "Glob", "WebSearch", "WebFetch", "Skill", "TodoWrite"]
         cmd = ["claude", "-p", text, "--output-format", "stream-json", "--verbose",
-               "--append-system-prompt", ASSISTANT_PROMPT,
-               "--permission-mode", "acceptEdits",
-               "--allowedTools", "Bash", "Read", "Grep", "Glob", "WebSearch", "WebFetch", "Skill", "TodoWrite"]
+               "--append-system-prompt", ASSISTANT_PROMPT, "--permission-mode", "acceptEdits"]
+        if COMPUTER_SERVER.exists():
+            config = {"mcpServers": {"computer": {"command": sys.executable, "args": [str(COMPUTER_SERVER)]}}}
+            cmd += ["--mcp-config", json.dumps(config)]
+            tools.append("mcp__computer")
+        cmd += ["--allowedTools", ",".join(tools),
+                "--disallowedTools", "Bash(wtype:*),Bash(ydotool:*),Bash(dotool:*),Bash(xdotool:*)"]
         if self.session:
             cmd += ["--resume", self.session]
         return cmd
@@ -774,7 +813,7 @@ class Assistant:
         self.set_status("Denkt nach …")
         self.set_running(True)
         try:
-            self.process = subprocess.Popen(self.command(text), cwd=str(HOME), stdin=subprocess.DEVNULL,
+            self.process = subprocess.Popen(self.command(text), cwd=str(HOME), stdin=subprocess.DEVNULL, env=agent_env(),
                                             stdout=subprocess.PIPE, stderr=tempfile.TemporaryFile(mode="w+"),
                                             text=True, start_new_session=True)
         except OSError as exc:
@@ -814,6 +853,8 @@ class Assistant:
                     GLib.idle_add(self.show_text, item["text"])
                 elif kind == "item.started" and itype in CODEX_ITEMS:
                     GLib.idle_add(self.show_tool, CODEX_ITEMS[itype], {})
+                elif kind == "item.started" and itype == "mcp_tool_call":
+                    GLib.idle_add(self.show_tool, f"mcp__{item.get('server', '')}__{item.get('tool', '')}", {})
             elif kind == "turn.failed":
                 error = (event.get("error") or {}).get("message") or "Unbekannter Fehler"
             elif kind == "error":
@@ -836,7 +877,8 @@ class Assistant:
         return False
 
     def show_tool(self, name: str, data: dict) -> bool:
-        label = TOOL_LABELS.get(name, "arbeitet")
+        short = name.rsplit("__", 1)[-1] if name.startswith("mcp__computer") else ""
+        label = COMPUTER_LABELS.get(short) or TOOL_LABELS.get(name, "arbeitet")
         detail = data.get("description") or ""
         self.set_status(f"{label}{': ' + detail if detail else ''} …")
         return False

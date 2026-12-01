@@ -11,10 +11,10 @@ Alles Agentische bleibt, nur die Bedienung wird mausfreundlich.
 - Fenster an der Titelleiste verschieben, an den Rändern grösser/kleiner ziehen
 
 **Dock** (unten, immer sichtbar)
-- Vorne: **Assistent**, **Einstellungen**, **App-Store**, danach die bisherigen Apps
+- Vorne: **Assistent**, **Einstellungen**, **App-Store**, **Bildschirmfoto**, danach die bisherigen Apps
 - Offene und minimierte Fenster zurückholen, ⋮⋮⋮ zeigt alle Apps
 
-**Drei Apps** (`n00b-app`)
+**Drei Apps** (`n00b-app`) und **Bildschirmfoto**
 - **Einstellungen**: grosse Kacheln für WLAN, Bluetooth, Ton, Bildschirm, Drucker, Scanner,
   Design, Hintergrund, Apps, Updates, Energie. Öffnet Omarchys eigene Panels und Menüs.
 - **App-Store**: kuratierte Apps (LibreOffice, Microsoft 365, Outlook, Teams, Google Docs,
@@ -27,11 +27,31 @@ Alles Agentische bleibt, nur die Bedienung wird mausfreundlich.
   (`~/.config/omarchy-n00b/assistant.json`). Startfrage möglich:
   `n00b-app assistant "Richte meinen Drucker ein"`.
 
+- **Bildschirmfoto**: Klick im Dock, Bereich aufziehen oder Fenster anklicken. Das Bild landet in der
+  Zwischenablage und im Bilder-Ordner, mit Knöpfen «Öffnen» und «Bearbeiten» (Omarchys `omasnap`).
+  Rechtsklick: ganzer Bildschirm, ein Fenster, Text aus Bild kopieren. Auch als Kachel in den Einstellungen.
+
 Alle drei Fenster folgen dem Omarchy-Theme (Farben aus `colors.toml`, hell/dunkel, Omarchy-Schrift)
 und wechseln mit, wenn das Theme oder die Schrift geändert wird.
 
 **Aus** stellt genau den Zustand von vorher wieder her: Layout pro Arbeitsfläche,
 Dock-Position, angepinnte Apps.
+
+## Bildschirm bedienen (Computer Use)
+Der Assistent kann den Bildschirm ansehen und Maus und Tastatur bedienen, mit Claude und mit Codex.
+Er fragt vorher «Darf ich kurz die Maus übernehmen?», und eine Mitteilung zeigt, solange er steuert.
+Werkzeuge (`computer/server.py`, MCP-Server, nur Python-Standardbibliothek): `screenshot`, `list_windows`,
+`focus_window`, `click`, `move_mouse`, `drag`, `scroll`, `type_text`, `key`. Augen: `grim`. Maus: Hyprland
+bewegt den Zeiger, `computer/vpointer.py` klickt und scrollt über einen virtuellen Wayland-Zeiger. Tasten: `wtype`.
+
+Sicherheitssperren im Werkzeug selbst, nicht nur in der Anleitung für die KI:
+- Klicks, Tasten und Text brauchen das Zielfenster (`window`). Liegt die Stelle oder das aktive Fenster
+  woanders, passiert nichts. So landet nie ein Enter in einer App, die gerade nach vorne gesprungen ist.
+- Chat- und Mail-Apps (Slack, WhatsApp, Signal, Teams, Outlook, Thunderbird, Gmail …) nur anschauen, nie bedienen.
+- Kein Tippen in Passwort- und Anmeldefenster.
+- Die KI läuft mit `computer/blocked-bin` vorne im `PATH`: `wtype`, `ydotool` & Co. und Tasten über `hyprctl`
+  sind dort gesperrt. Maus und Tastatur gehen nur über die geprüften Werkzeuge.
+- Testmodus ohne echte Klicks: `N00B_COMPUTER_DRYRUN=1`.
 
 ## Dreimal «a»
 Dreimal schnell hintereinander «a» drücken öffnet den Assistenten, überall. Die drei «a» werden
@@ -64,6 +84,7 @@ Systemstand vorher (`omarchy-snapshot`).
 
 ## Ideen für später
 - Update-Hinweis mit Knopf statt Terminalfenster
+- Bildschirmfoto direkt an den Assistenten schicken («Was ist das?»)
 - Erste-Schritte-Tour beim ersten Einschalten
 - Sprachbedienung des Assistenten direkt im Fenster (heute: Superwhisper-Kürzel)
 - Als Arch-Paket `omarchy-n00b` verteilen
