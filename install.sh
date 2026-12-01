@@ -30,6 +30,19 @@ grep -qF 'hypr.n00b-triple-a' ~/.config/hypr/bindings.lua ||
 ln -sf "$here/hypr/n00b-scratchpad.lua" ~/.config/hypr/n00b-scratchpad.lua
 grep -qF 'hypr.n00b-scratchpad' ~/.config/hypr/bindings.lua ||
   printf '\n-- n00b Modus: Fenster im Scratchpad schweben frei\npcall(require, "hypr.n00b-scratchpad")\n' >>~/.config/hypr/bindings.lua
+# Mac-Tastenkürzel: Register vor Omarchys Belegungen, Mac-Tasten ganz am Schluss von hyprland.lua.
+ln -sf "$here/hypr/n00b-keys-registry.lua" ~/.config/hypr/n00b-keys-registry.lua
+ln -sf "$here/hypr/n00b-mac-keys.lua" ~/.config/hypr/n00b-mac-keys.lua
+python3 - <<'PY'
+from pathlib import Path
+p = Path.home() / ".config/hypr/hyprland.lua"
+s = p.read_text()
+if "n00b-keys-registry" not in s and 'require("default.hypr.omarchy")' in s:
+    s = s.replace('require("default.hypr.omarchy")', '-- n00b Modus: Tastenbelegungen merken (für die Mac-Tasten)\npcall(require, "hypr.n00b-keys-registry")\nrequire("default.hypr.omarchy")', 1)
+if "n00b-mac-keys" not in s:
+    s = s.rstrip("\n") + '\n\n-- n00b Modus: Tastenkürzel wie am Mac (nur wenn der Modus an ist)\npcall(require, "hypr.n00b-mac-keys")\n'
+p.write_text(s)
+PY
 # Nach Omarchy-Updates das angepasste Dock neu erzeugen.
 mkdir -p ~/.config/omarchy/hooks/post-update.d
 ln -sf "$here/dock/post-update-hook" ~/.config/omarchy/hooks/post-update.d/n00b-dock

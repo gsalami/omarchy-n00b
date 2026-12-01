@@ -79,6 +79,35 @@ Sicherheitssperren im Werkzeug selbst, nicht nur in der Anleitung für die KI:
   sind dort gesperrt. Maus und Tastatur gehen nur über die geprüften Werkzeuge.
 - Testmodus ohne echte Klicks: `N00B_COMPUTER_DRYRUN=1`.
 
+## Tastenkürzel wie am Mac
+Im n00b Modus ist ⌘ (die Super-Taste) die Mac-Befehlstaste. Beim Ausschalten gilt wieder alles wie in Omarchy.
+
+| Mac | Wirkung |
+|---|---|
+| ⌘ + Buchstabe (C, V, X, Z, A, S, F, N, T, W, P, O, R, L, …) | Ctrl + Buchstabe an die App, im Terminal Ctrl+Shift |
+| ⇧⌘Z / ⇧⌘T / ⇧⌘N / ⇧⌘G | Wiederholen / Tab wieder öffnen / neues privates Fenster / rückwärts suchen |
+| ⌘1…9, ⌘0, ⌘-, ⌘+, ⌘, | Tabs, Zoom, Einstellungen der App |
+| ⌘Q · ⌘H · ⌘M | App beenden · Fenster ins Dock · Fenster ins Dock |
+| ⌘Tab / ⇧⌘Tab | Nächstes / vorheriges Fenster |
+| ⌘Leertaste | App-Starter (wie Spotlight) |
+| ⌃⌘F · ⌃⌘Q · ⌃⌘Leertaste | Vollbild · Sperren · Emojis |
+| ⌥⌘Esc | Programm sofort beenden (Fenster anklicken, Esc bricht ab) |
+| ⇧⌘3 · ⇧⌘4 · ⇧⌘5 | Bildschirmfoto ganz · Bereich · Aufnahme-Menü |
+| ⌃← / ⌃→ · ⌃1…9 · ⌃⇧1…9 | Arbeitsfläche wechseln · Arbeitsfläche N · Fenster auf Arbeitsfläche N |
+| ⌘← ⌘→ ⌘↑ ⌘↓ (mit ⇧ markieren) | Zeilenanfang, -ende, Textanfang, -ende |
+| ⌥← ⌥→ (mit ⇧ markieren) · ⌥⌫ · ⌘⌫ | Wort springen · Wort löschen · bis Zeilenanfang löschen |
+
+Die linke Wahltaste ist ⌥ für diese Kürzel, die rechte tippt weiter Sonderzeichen (@ € …).
+
+Omarchy-Kürzel, die ein Mac-Kürzel belegt, bleiben erreichbar mit **⌃⌥ davor**
+(z. B. Tastenkürzel-Übersicht ⌃⌥⌘K, Ablage ⌃⌥⌘S, Fenster-Fokus ⌃⌥⌘←); ist das schon belegt, mit ⌃⌥⇧
+(Vollbild-Kachel ⌃⌥⇧⌘F, schwebend/gekachelt ⌃⌥⇧⌘T). Alles steht in der Tastenkürzel-Übersicht
+(Einstellungen › Tastenkürzel), die Mac-Kürzel mit «Mac:» davor.
+
+Technik: `hypr/n00b-keys-registry.lua` (vor Omarchys Belegungen geladen) merkt sich jede Belegung,
+`hypr/n00b-mac-keys.lua` (am Ende von `hyprland.lua`) verschiebt die belegten und setzt die Mac-Tasten.
+Tasten gehen wie bei Omarchys Zwischenablage-Kürzeln per `send_key_state` an die App.
+
 ## Dreimal «a»
 Dreimal schnell hintereinander «a» drücken öffnet den Assistenten, überall. Die drei «a» werden
 wieder gelöscht. Eine andere Taste dazwischen setzt den Zähler zurück, deshalb lösen Wörter wie
