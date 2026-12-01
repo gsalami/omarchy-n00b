@@ -99,7 +99,8 @@ Im n00b Modus ist ⌘ (die Super-Taste) die Mac-Befehlstaste. Beim Ausschalten g
 | ⇧⌘Z / ⇧⌘T / ⇧⌘N / ⇧⌘G | Wiederholen / Tab wieder öffnen / neues privates Fenster / rückwärts suchen |
 | ⌘1…9, ⌘0, ⌘-, ⌘+, ⌘, | Tabs, Zoom, Einstellungen der App |
 | ⌘Q · ⌘H · ⌘M | App beenden · Fenster ins Dock · Fenster ins Dock |
-| ⌘Tab / ⇧⌘Tab | Nächstes / vorheriges Fenster |
+| ⌘Tab / ⇧⌘Tab | Zwischen Apps wechseln (zuletzt benutzte zuerst; ⌘ gedrückt halten und Tab mehrmals drücken) |
+| ⌘< / ⇧⌘< | Zwischen den Fenstern derselben App wechseln (Taste links von Y) |
 | ⌘Leertaste | App-Starter (wie Spotlight) |
 | ⌃⌘F · ⌃⌘Q · ⌃⌘Leertaste | Vollbild · Sperren · Emojis |
 | ⌥⌘Esc | Programm sofort beenden (Fenster anklicken, Esc bricht ab) |
