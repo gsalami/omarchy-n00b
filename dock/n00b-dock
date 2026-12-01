@@ -1,0 +1,37 @@
+#!/bin/bash
+# n00b Modus: Omarchys Dock mit Namen beim Überfahren und App-Kurzbefehlen im Rechtsklick.
+#   n00b-dock an    eigene Kopie des Docks anlegen und anpassen (auch nach Omarchy-Updates neu)
+#   n00b-dock aus   zurück zum unveränderten Omarchy-Dock
+# Passt die Anpassung nicht mehr zu einer neuen Omarchy-Version, bleibt einfach das Original-Dock.
+set -uo pipefail
+
+here=$(dirname "$(readlink -f "$0")")
+id="${USER:-$(id -un)}.dock"
+dir="$HOME/.config/omarchy/plugins/$id"
+marker="$dir/.n00b"
+
+remove_ours() {
+  [[ -e $marker ]] || return 0
+  omarchy plugin remove "$id" --yes >/dev/null 2>&1 || rm -rf "$dir"
+  omarchy plugin enable omarchy.dock >/dev/null 2>&1 || true
+}
+
+case "${1:-}" in
+  an)
+    if [[ -d $dir && ! -e $marker ]]; then
+      echo "Es gibt schon ein eigenes Dock ($dir), das lasse ich in Ruhe."
+      exit 0
+    fi
+    remove_ours
+    omarchy plugin clone omarchy.dock >/dev/null 2>&1 || { echo "Dock konnte nicht kopiert werden"; exit 1; }
+    touch "$marker"
+    if ! python3 "$here/patch.py" "$dir"; then
+      echo "Diese Omarchy-Version passt nicht zur Anpassung, Original-Dock bleibt."
+      remove_ours
+      exit 1
+    fi
+    omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
+    ;;
+  aus) remove_ours ;;
+  *) sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

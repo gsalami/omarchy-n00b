@@ -29,6 +29,10 @@ grep -qF 'hypr.n00b-triple-a' ~/.config/hypr/bindings.lua ||
 ln -sf "$here/hypr/n00b-scratchpad.lua" ~/.config/hypr/n00b-scratchpad.lua
 grep -qF 'hypr.n00b-scratchpad' ~/.config/hypr/bindings.lua ||
   printf '\n-- n00b Modus: Fenster im Scratchpad schweben frei\npcall(require, "hypr.n00b-scratchpad")\n' >>~/.config/hypr/bindings.lua
+# Nach Omarchy-Updates das angepasste Dock neu erzeugen.
+mkdir -p ~/.config/omarchy/hooks/post-update.d
+ln -sf "$here/dock/post-update-hook" ~/.config/omarchy/hooks/post-update.d/n00b-dock
+if [[ -f "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-n00b/on" ]]; then "$here/dock/n00b-dock" an >/dev/null 2>&1 || true; fi
 hyprctl reload >/dev/null 2>&1 || true
 echo "Installiert. Ein/aus: Omarchy-Menü › n00b Modus, App-Starter «n00b Modus» oder 'omarchy-n00b toggle'."
 # The shell reads new launchers only when it starts; restart it so the dock finds them.

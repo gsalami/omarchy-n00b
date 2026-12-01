@@ -13,6 +13,7 @@
 set -euo pipefail
 
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-n00b"
+HERE="$(dirname "$(readlink -f "$0")")"
 LAYOUTS="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/workspace-layouts"
 BACKUP="$STATE/backup"
 
@@ -50,6 +51,8 @@ turn_on() {
   omarchy dock pinned "${N00B_APPS[@]}" $(printf '%s\n' "${pinned[@]}" | grep -vxF -f <(printf '%s\n' "${N00B_APPS[@]}")) >/dev/null 2>&1 || true
 
   touch "$STATE/on"
+  # Dock mit Namen beim Überfahren (eigene, angepasste Kopie von Omarchys Dock).
+  "$HERE/dock/n00b-dock" an >/dev/null 2>&1 || true
   refresh
   notify "An: Fenster frei verschieben, Knöpfe oben rechts. Unten im Dock: Assistent, Einstellungen und App-Store."
   echo "n00b Modus an."
@@ -72,6 +75,7 @@ turn_off() {
   fi
 
   rm -f "$STATE/on"
+  "$HERE/dock/n00b-dock" aus >/dev/null 2>&1 || true
   refresh
   notify "Aus: zurück zum normalen Omarchy."
   echo "n00b Modus aus."

@@ -13,6 +13,10 @@ Alles Agentische bleibt, nur die Bedienung wird mausfreundlich.
 **Dock** (unten, immer sichtbar)
 - Vorne: **Assistent**, **Einstellungen**, **App-Store**, **Bildschirmfoto**, **Ablage**, danach die bisherigen Apps
 - Offene und minimierte Fenster zurückholen, ⋮⋮⋮ zeigt alle Apps
+- Kurz mit der Maus über einem Symbol: Name und was es tut
+- Rechtsklick zeigt zusätzlich die Kurzbefehle der App (z. B. «Aktuelles Fenster ablegen»)
+- Dafür eine angepasste Kopie von Omarchys Dock (`dock/n00b-dock`, `dock/patch.py`), die nach jedem
+  Omarchy-Update neu erzeugt wird (Hook `post-update.d`). Passt die Anpassung nicht mehr, bleibt das Original-Dock.
 
 **Drei Apps** (`n00b-app`) und **Bildschirmfoto**
 - **Einstellungen**: grosse Kacheln für WLAN, Bluetooth, Ton, Bildschirm, Drucker, Scanner,

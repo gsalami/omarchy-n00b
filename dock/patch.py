@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Teach a copy of Omarchy's dock two things for the n00b mode:
+
+  * hovering an icon for a moment shows its name and a short description
+  * right-clicking an app lists its desktop-file actions (e.g. «Aktuelles Fenster ablegen»)
+
+Usage: patch.py <folder of the cloned dock>
+
+Every change is anchored on text from the original DockWindow.qml. If Omarchy rewrites
+the dock and an anchor is gone, nothing is written and the exit code is 1, so the caller
+falls back to the unchanged built-in dock instead of a broken one.
+"""
+import sys
+from pathlib import Path
+
+MARK = "// n00b: "
+
+EDITS = [
+    # 1. state for the hover tip
+    ("  property var dock: null\n", """  property var dock: null
+
+  // n00b: the slot under the pointer, and whether its tip is showing yet.
+  property Item tipSlot: null
+  property bool tipShown: false
+  function tipHover(slot, on) {
+    if (on) {
+      window.tipSlot = slot
+      window.tipShown = false
+      tipTimer.restart()
+    } else if (window.tipSlot === slot) {
+      tipTimer.stop()
+      window.tipSlot = null
+      window.tipShown = false
+    }
+  }
+  Timer { id: tipTimer; interval: 350; onTriggered: window.tipShown = !!window.tipSlot }
+"""),
+    # 2. every slot reports hovering and can carry a tip
+    ("    property alias mouse: mouse\n", """    property alias mouse: mouse
+    // n00b: name and description shown on hover
+    property string tip: ""
+    property string tipDetail: ""
+    onHoveredChanged: window.tipHover(slot, hovered)
+"""),
+    # 3. app icons take the tip from their desktop entry, windows without one from their title
+    ("    property real pulse: 1\n", """    property real pulse: 1
+    // n00b: tip from the desktop entry
+    readonly property var tipEntry: window.dock && modelData ? window.dock.entryFor(modelData) : null
+    tip: tipEntry && tipEntry.name ? tipEntry.name
+      : modelData && modelData.windows && modelData.windows.length ? String(modelData.windows[0].title || key) : key
+    tipDetail: tipEntry && tipEntry.comment ? tipEntry.comment : ""
+"""),
+    # 4. the grid button
+    ("    id: appsSlot\n", """    id: appsSlot
+    // n00b: tip for the grid button
+    tip: "Alle Apps"
+    tipDetail: "Jedes installierte Programm"
+"""),
+    # 5. the tip itself, drawn like the dock's menus, above (or beside) the hovered icon
+    ("  BorderSurface {\n    id: menu\n", """  // n00b: hover tip
+  BorderSurface {
+    id: tipBox
+
+    visible: window.contentShown && window.tipShown && !!window.tipSlot && window.tipSlot.tip !== ""
+      && !window.menuOpen && !window.dragging
+    width: Math.min(Style.space(320), tipColumn.implicitWidth) + padding * 2
+    height: tipColumn.implicitHeight + padding * 2
+    x: window.popupX(window.tipSlot, tipBox)
+    y: window.popupY(window.tipSlot, tipBox)
+    radius: Style.cornerRadius
+    color: Commons.Color.popups.background
+    borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.normalBorderWidth)
+    padding: Style.spacing.sm
+
+    Column {
+      id: tipColumn
+      x: tipBox.contentLeftInset
+      y: tipBox.contentTopInset
+      spacing: 2
+
+      Text {
+        textFormat: Text.PlainText
+        text: window.tipSlot ? window.tipSlot.tip : ""
+        color: Commons.Color.popups.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        font.bold: true
+      }
+
+      Text {
+        visible: text !== ""
+        width: Math.min(implicitWidth, Style.space(320))
+        wrapMode: Text.WordWrap
+        textFormat: Text.PlainText
+        text: window.tipSlot ? window.tipSlot.tipDetail : ""
+        color: Commons.Color.popups.text
+        opacity: 0.75
+        font.family: Style.font.family
+        font.pixelSize: Math.round(Style.font.body * 0.9)
+      }
+    }
+  }
+
+  BorderSurface {
+    id: menu
+"""),
+    # 6. desktop-file actions in the right-click menu, before «Quit»
+    ("      MenuRow {\n        visible: menu.running\n", """      // n00b: the app's own shortcuts from its desktop file
+      Repeater {
+        model: menu.hasEntry && window.dock.entryFor(menu.item).actions ? window.dock.entryFor(menu.item).actions : []
+
+        delegate: MenuRow {
+          required property var modelData
+
+          text: modelData.name
+          onTriggered: modelData.execute()
+        }
+      }
+
+      MenuRow {
+        visible: menu.running
+"""),
+]
+
+
+def main() -> int:
+    target = Path(sys.argv[1]) / "DockWindow.qml"
+    text = target.read_text()
+    if MARK in text:
+        print("schon angepasst")
+        return 0
+    for anchor, replacement in EDITS:
+        if text.count(anchor) != 1:
+            print(f"Ankerstelle nicht eindeutig gefunden: {anchor.strip()[:50]!r}", file=sys.stderr)
+            return 1
+        text = text.replace(anchor, replacement)
+    target.write_text(text)
+    print("angepasst")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

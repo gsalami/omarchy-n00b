@@ -1,0 +1,6 @@
+#!/bin/bash
+# n00b Modus: nach einem Omarchy-Update das Dock neu aus der neuen Version kopieren und anpassen.
+state="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-n00b/on"
+dock="$(dirname "$(readlink -f "$0")")/n00b-dock"
+[[ -f $state && -x $dock ]] && "$dock" an >/dev/null 2>&1
+exit 0
