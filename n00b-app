@@ -646,7 +646,9 @@ class Assistant:
         stderr = (process.stderr.read() if process.stderr else "").strip()
         if process.returncode not in (0, None) and not got_text and not error:
             error = stderr.splitlines()[-1] if stderr else f"Fehler {process.returncode}"
-        GLib.idle_add(self.finish, error if process is self.process or self.process is None else None)
+        # A stopped run (Anhalten, Neues Gespräch) already reset the window.
+        if process is self.process:
+            GLib.idle_add(self.finish, error)
 
     def show_text(self, text: str) -> bool:
         status = self.status_row is not None
