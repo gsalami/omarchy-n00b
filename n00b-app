@@ -59,21 +59,129 @@ def run_in_thread(work, done) -> None:
     threading.Thread(target=target, daemon=True).start()
 
 
+THEME_DIR = HOME / ".local/state/omarchy/current"
+BASE_CSS = """
+.tile { padding: 14px 10px; border-radius: 14px; min-width: 150px; }
+.tile-title { font-weight: 700; font-size: 1.05em; }
+.tile-sub { opacity: 0.65; font-size: 0.85em; }
+.bubble { padding: 10px 14px; border-radius: 14px; }
+.bubble-user { background: alpha(@accent_bg_color, 0.85); color: @accent_fg_color; }
+.bubble-bot { background: alpha(@view_fg_color, 0.07); }
+.bubble-tool { opacity: 0.6; font-size: 0.85em; padding: 2px 14px; }
+.chip { border-radius: 99px; padding: 6px 14px; }
+.hero { font-size: 1.6em; font-weight: 800; }
+"""
+
+
+def theme_colors() -> dict[str, str]:
+    colors = {}
+    try:
+        for line in (THEME_DIR / "theme/colors.toml").read_text().splitlines():
+            match = re.match(r'\s*([a-z_]+)\s*=\s*"([^"]+)"', line)
+            if match:
+                colors[match.group(1)] = match.group(2)
+    except OSError:
+        pass
+    return colors
+
+
+def theme_font() -> str:
+    try:
+        font = subprocess.run(["omarchy-font-current"], capture_output=True, text=True, timeout=2).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        font = ""
+    return font if re.fullmatch(r"[\w .+-]+", font or "") else ""
+
+
+def theme_css() -> str:
+    """Map the Omarchy theme onto libadwaita's named colors, so every widget follows it."""
+    c = theme_colors()
+    if not c.get("background") or not c.get("foreground"):
+        return ""
+    bg, fg = c["background"], c["foreground"]
+    raised = c.get("lighter_background", c.get("selection", bg))
+    sunk = c.get("dark_background", bg)
+    accent = c.get("accent", c.get("blue", fg))
+    selection = c.get("selection", raised)
+    named = {
+        "window_bg_color": bg, "window_fg_color": fg,
+        "view_bg_color": bg, "view_fg_color": fg,
+        "headerbar_bg_color": sunk, "headerbar_fg_color": fg, "headerbar_backdrop_color": sunk,
+        "sidebar_bg_color": sunk, "sidebar_fg_color": fg,
+        "card_bg_color": raised, "card_fg_color": fg,
+        "dialog_bg_color": raised, "dialog_fg_color": fg,
+        "popover_bg_color": raised, "popover_fg_color": fg,
+        "thumbnail_bg_color": raised, "thumbnail_fg_color": fg,
+        "accent_bg_color": accent, "accent_fg_color": bg, "accent_color": accent,
+        "destructive_bg_color": c.get("red", "#e01b24"), "destructive_fg_color": bg,
+        "destructive_color": c.get("red", "#e01b24"),
+        "success_color": c.get("green", "#26a269"), "warning_color": c.get("yellow", "#cd9309"),
+        "error_color": c.get("red", "#e01b24"),
+    }
+    css = "".join(f"@define-color {k} {v};\n" for k, v in named.items())
+    css += ":root {" + "".join(f" --{k.replace('_', '-')}: {v};" for k, v in named.items()) + " }\n"
+    font = theme_font()
+    if font:
+        css += f'window, popover, dialog {{ font-family: "{font}"; }}\n'
+    css += f"""
+    .tile {{ background: {raised}; border: 1px solid alpha({selection}, 0.9); }}
+    .tile:hover {{ background: {selection}; border-color: {accent}; }}
+    .chip {{ background: {raised}; }}
+    .chip:hover {{ background: {selection}; }}
+    .bubble-bot {{ background: {raised}; }}
+    entry, searchentry {{ background: {raised}; }}
+    """
+    return css
+
+
+_theme_provider: Gtk.CssProvider | None = None
+
+
+def apply_theme() -> None:
+    mode = theme_colors().get("mode", "dark")
+    Adw.StyleManager.get_default().set_color_scheme(
+        Adw.ColorScheme.FORCE_LIGHT if mode == "light" else Adw.ColorScheme.FORCE_DARK)
+    if _theme_provider is not None:
+        _theme_provider.load_from_string(theme_css())
+
+
 def load_css() -> None:
-    provider = Gtk.CssProvider()
-    provider.load_from_string("""
-    .tile { padding: 14px 10px; border-radius: 14px; min-width: 150px; }
-    .tile-title { font-weight: 700; font-size: 1.05em; }
-    .tile-sub { opacity: 0.65; font-size: 0.85em; }
-    .bubble { padding: 10px 14px; border-radius: 14px; }
-    .bubble-user { background: alpha(@accent_bg_color, 0.85); color: @accent_fg_color; }
-    .bubble-bot { background: alpha(@view_fg_color, 0.07); }
-    .bubble-tool { opacity: 0.6; font-size: 0.85em; padding: 2px 14px; }
-    .chip { border-radius: 99px; padding: 6px 14px; }
-    .hero { font-size: 1.6em; font-weight: 800; }
-    """)
-    Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider,
-                                              Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    global _theme_provider
+    display = Gdk.Display.get_default()
+    base = Gtk.CssProvider()
+    base.load_from_string(BASE_CSS)
+    Gtk.StyleContext.add_provider_for_display(display, base, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    # Above the user's gtk.css (Omarchy Glassy) so the theme colors win.
+    _theme_provider = Gtk.CssProvider()
+    Gtk.StyleContext.add_provider_for_display(display, _theme_provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
+    apply_theme()
+    watch_theme()
+
+
+_theme_monitors: list = []
+
+
+def watch_theme() -> None:
+    """Follow `omarchy theme set` and `omarchy font set` while the window is open."""
+    pending = {"id": 0}
+
+    def changed(*_args):
+        if pending["id"]:
+            GLib.source_remove(pending["id"])
+
+        def reload():
+            pending["id"] = 0
+            apply_theme()
+            return False
+        pending["id"] = GLib.timeout_add(400, reload)
+
+    for path in (THEME_DIR, THEME_DIR / "theme", HOME / ".config/fontconfig"):
+        try:
+            monitor = Gio.File.new_for_path(str(path)).monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
+        except GLib.Error:
+            continue
+        monitor.connect("changed", changed)
+        _theme_monitors.append(monitor)
 
 
 def toast(overlay: Adw.ToastOverlay, text: str) -> None:

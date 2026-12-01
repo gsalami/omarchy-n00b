@@ -27,6 +27,9 @@ Alles Agentische bleibt, nur die Bedienung wird mausfreundlich.
   (`~/.config/omarchy-n00b/assistant.json`). Startfrage möglich:
   `n00b-app assistant "Richte meinen Drucker ein"`.
 
+Alle drei Fenster folgen dem Omarchy-Theme (Farben aus `colors.toml`, hell/dunkel, Omarchy-Schrift)
+und wechseln mit, wenn das Theme oder die Schrift geändert wird.
+
 **Aus** stellt genau den Zustand von vorher wieder her: Layout pro Arbeitsfläche,
 Dock-Position, angepinnte Apps.
 
