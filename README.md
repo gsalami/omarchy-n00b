@@ -11,7 +11,7 @@ Alles Agentische bleibt, nur die Bedienung wird mausfreundlich.
 - Fenster an der Titelleiste verschieben, an den Rändern grösser/kleiner ziehen
 
 **Dock** (unten, immer sichtbar)
-- Vorne: **Assistent**, **Einstellungen**, **App-Store**, **Bildschirmfoto**, danach die bisherigen Apps
+- Vorne: **Assistent**, **Einstellungen**, **App-Store**, **Bildschirmfoto**, **Ablage**, danach die bisherigen Apps
 - Offene und minimierte Fenster zurückholen, ⋮⋮⋮ zeigt alle Apps
 
 **Drei Apps** (`n00b-app`) und **Bildschirmfoto**
@@ -36,6 +36,17 @@ und wechseln mit, wenn das Theme oder die Schrift geändert wird.
 
 **Aus** stellt genau den Zustand von vorher wieder her: Layout pro Arbeitsfläche,
 Dock-Position, angepinnte Apps.
+
+## Ablage (Scratchpad)
+Omarchys Scratchpad heisst im n00b Modus «Ablage»: ein Platz für Fenster, die man griffbereit
+haben will, ohne dass sie im Weg sind (Notizen, Assistent, Rechner …).
+- Knopf **⤓** in jeder Titelleiste: Fenster in die Ablage legen, dort gedrückt holt es zurück
+- **Ablage** im Dock: ein- und ausblenden; Rechtsklick: aktuelles Fenster ablegen, alle zurückholen
+- Omarchy-Menü › n00b Modus › Ablage: dasselbe als Menü
+- Fenster in der Ablage schweben frei mit Titelleiste, statt den ganzen Bildschirm zu füllen
+  (`hypr/n00b-scratchpad.lua`; Omarchy selbst lässt die Ablage gekachelt)
+- Tastatur geht weiter: Super+S zeigt, Super+Alt+S legt ab
+- Terminal: `n00b-ablage zeigen | ablegen | zurueck | alle`
 
 ## Bildschirm bedienen (Computer Use)
 Der Assistent kann den Bildschirm ansehen und Maus und Tastatur bedienen, mit Claude und mit Codex.

@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=Ablage
+GenericName=Scratchpad
+Comment=Fenster griffbereit zur Seite legen und mit einem Klick wieder hervorholen
+Exec=n00b-ablage zeigen
+Icon=org.omarchy.n00b.Ablage
+Terminal=false
+NoDisplay=false
+Categories=Utility;
+Keywords=scratchpad;ablage;notizen;beiseite;
+Actions=Ablegen;Alle;
+
+[Desktop Action Ablegen]
+Name=Aktuelles Fenster ablegen
+Exec=n00b-ablage ablegen
+
+[Desktop Action Alle]
+Name=Alle Fenster zurückholen
+Exec=n00b-ablage alle

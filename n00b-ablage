@@ -1,0 +1,50 @@
+#!/bin/bash
+# n00b Modus: die «Ablage» (Omarchys Scratchpad) mit der Maus bedienen.
+#   n00b-ablage zeigen    Ablage ein- oder ausblenden
+#   n00b-ablage ablegen   das aktive Fenster in die Ablage legen
+#   n00b-ablage zurueck   das aktive Fenster aus der Ablage auf die aktuelle Arbeitsfläche holen
+#   n00b-ablage alle      alle Fenster aus der Ablage zurückholen
+#   n00b-ablage umschalten [ADRESSE]   ablegen oder zurückholen, je nachdem wo das Fenster ist (Titelleiste)
+set -euo pipefail
+
+notify() { notify-send -a "Ablage" -i org.omarchy.n00b.Ablage "$@" 2>/dev/null || true; }
+d() { hyprctl dispatch "$1" >/dev/null; }
+
+if [[ ${1:-} == umschalten && -n ${2:-} ]]; then
+  want=${2#0x}
+  active=$(hyprctl clients -j | jq --arg a "0x$want" '.[] | select(.address == $a)')
+else
+  active=$(hyprctl activewindow -j)
+fi
+addr=$(jq -r '.address // empty' <<<"$active")
+ws_name=$(jq -r '.workspace.name // empty' <<<"$active")
+# The workspace the person is on, never the special one shown on top of it.
+current=$(hyprctl monitors -j | jq -r '.[] | select(.focused) | .activeWorkspace.id')
+
+action=${1:-zeigen}
+if [[ $action == umschalten ]]; then
+  [[ $ws_name == special:scratchpad ]] && action=zurueck || action=ablegen
+fi
+
+case "$action" in
+  zeigen)
+    d 'hl.dsp.workspace.toggle_special("scratchpad")' ;;
+  ablegen)
+    if [[ -z $addr ]]; then notify "Kein Fenster ausgewählt" "Erst in ein Fenster klicken."; exit 0; fi
+    if [[ $ws_name == special:scratchpad ]]; then notify "Liegt schon in der Ablage"; exit 0; fi
+    d "hl.dsp.window.move({ workspace = \"special:scratchpad\", follow = false, window = \"address:$addr\" })"
+    notify "In die Ablage gelegt" "$(jq -r '.title' <<<"$active" | cut -c1-60)  ·  Zurück über das Ablage-Symbol im Dock." ;;
+  zurueck)
+    if [[ $ws_name != special:scratchpad ]]; then notify "Das Fenster liegt nicht in der Ablage"; exit 0; fi
+    d "hl.dsp.window.move({ workspace = \"$current\", window = \"address:$addr\" })"
+    hyprctl monitors -j | jq -e '.[] | select(.focused) | .specialWorkspace.name == "special:scratchpad"' >/dev/null &&
+      d 'hl.dsp.workspace.toggle_special("scratchpad")' || true
+    d "hl.dsp.focus({ window = \"address:$addr\" })" ;;
+  alle)
+    for a in $(hyprctl clients -j | jq -r '.[] | select(.workspace.name == "special:scratchpad") | .address'); do
+      d "hl.dsp.window.move({ workspace = \"$current\", window = \"address:$a\" })"
+    done
+    hyprctl monitors -j | jq -e '.[] | select(.focused) | .specialWorkspace.name == "special:scratchpad"' >/dev/null &&
+      d 'hl.dsp.workspace.toggle_special("scratchpad")' || true ;;
+  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

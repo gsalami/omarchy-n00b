@@ -16,7 +16,7 @@ STATE="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-n00b"
 LAYOUTS="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/workspace-layouts"
 BACKUP="$STATE/backup"
 
-N00B_APPS=(org.omarchy.n00b.Assistant org.omarchy.n00b.Settings org.omarchy.n00b.Store org.omarchy.n00b.Screenshot)
+N00B_APPS=(org.omarchy.n00b.Assistant org.omarchy.n00b.Settings org.omarchy.n00b.Store org.omarchy.n00b.Screenshot org.omarchy.n00b.Ablage)
 
 is_on() { [[ -f $STATE/on ]]; }
 

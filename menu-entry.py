@@ -15,6 +15,11 @@ rows = [
     ('"n00b.settings"', f'{{"icon":"","label":"Einstellungen","action":"{app} settings","description":"WLAN, Bluetooth, Ton, Drucker"}}'),
     ('"n00b.store"', f'{{"icon":"󰏓","label":"App-Store","action":"{app} store","description":"Programme installieren"}}'),
     ('"n00b.screenshot"', '{"icon":"\uf030","label":"Bildschirmfoto","action":"omarchy-capture-screenshot smart","description":"Bereich, Fenster oder alles"}'),
+    ('"n00b.ablage"', '{"icon":"\uf01c","label":"Ablage","description":"Fenster beiseitelegen und hervorholen"}'),
+    ('"n00b.ablage.zeigen"', '{"icon":"\uf06e","label":"Zeigen / verstecken","action":"n00b-ablage zeigen","description":"Die Ablage ein- oder ausblenden"}'),
+    ('"n00b.ablage.ablegen"', '{"icon":"\uf063","label":"Aktuelles Fenster ablegen","action":"n00b-ablage ablegen","description":"Das vorderste Fenster kommt in die Ablage"}'),
+    ('"n00b.ablage.zurueck"', '{"icon":"\uf062","label":"Fenster zurückholen","action":"n00b-ablage zurueck","description":"Das vorderste Ablage-Fenster auf die Arbeitsfläche"}'),
+    ('"n00b.ablage.alle"', '{"icon":"\uf062","label":"Alle zurückholen","action":"n00b-ablage alle","description":"Alles aus der Ablage auf die Arbeitsfläche"}'),
 ]
 
 BEGIN, END = "  // omarchy-n00b begin\n", "  // omarchy-n00b end\n"

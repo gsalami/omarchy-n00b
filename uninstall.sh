@@ -7,14 +7,14 @@ here="$(cd "$(dirname "$0")" && pwd)"
 [[ -x ~/.local/bin/omarchy-n00b ]] && ~/.local/bin/omarchy-n00b off >/dev/null 2>&1
 
 python3 "$here/menu-entry.py" remove
-rm -f ~/.local/bin/omarchy-n00b ~/.local/bin/n00b-app ~/.config/hypr/n00b-triple-a.lua
+rm -f ~/.local/bin/omarchy-n00b ~/.local/bin/n00b-app ~/.local/bin/n00b-ablage ~/.config/hypr/n00b-triple-a.lua ~/.config/hypr/n00b-scratchpad.lua
 for f in "$here"/applications/*.desktop; do rm -f ~/.local/share/applications/"$(basename "$f")"; done
 for f in "$here"/icons/*.svg; do rm -f ~/.local/share/icons/hicolor/scalable/apps/"$(basename "$f")"; done
 update-desktop-database ~/.local/share/applications 2>/dev/null || true
 
 # Die Zeilen für dreimal «a» aus bindings.lua entfernen.
 if [[ -f ~/.config/hypr/bindings.lua ]]; then
-  sed -i '/^-- n00b Modus: dreimal «a» öffnet den Assistenten$/d; /^pcall(require, "hypr.n00b-triple-a")$/d' ~/.config/hypr/bindings.lua
+  sed -i '/^-- n00b Modus: dreimal «a» öffnet den Assistenten$/d; /^pcall(require, "hypr.n00b-triple-a")$/d; /^-- n00b Modus: Fenster im Scratchpad schweben frei$/d; /^pcall(require, "hypr.n00b-scratchpad")$/d' ~/.config/hypr/bindings.lua
 fi
 hyprctl reload >/dev/null 2>&1 || true
 rm -rf "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-n00b" ~/.config/omarchy-n00b
