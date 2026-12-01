@@ -20,7 +20,7 @@ N00B_APPS=(org.omarchy.n00b.Assistant org.omarchy.n00b.Settings org.omarchy.n00b
 
 is_on() { [[ -f $STATE/on ]]; }
 
-notify() { notify-send -a "n00b Modus" -i input-mouse "n00b Modus" "$1" 2>/dev/null || true; }
+notify() { notify-send -a "n00b Modus" -i omarchy-n00b "n00b Modus" "$1" 2>/dev/null || true; }
 
 refresh() {
   omarchy-restart-hyprctl

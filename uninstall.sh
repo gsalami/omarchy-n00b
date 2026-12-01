@@ -9,6 +9,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 python3 "$here/menu-entry.py" remove
 rm -f ~/.local/bin/omarchy-n00b ~/.local/bin/n00b-app ~/.config/hypr/n00b-triple-a.lua
 for f in "$here"/applications/*.desktop; do rm -f ~/.local/share/applications/"$(basename "$f")"; done
+for f in "$here"/icons/*.svg; do rm -f ~/.local/share/icons/hicolor/scalable/apps/"$(basename "$f")"; done
 update-desktop-database ~/.local/share/applications 2>/dev/null || true
 
 # Die Zeilen für dreimal «a» aus bindings.lua entfernen.

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8a94a6"/>
+      <stop offset="1" stop-color="#4b5363"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.22"/>
+      <stop offset="0.5" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bg)"/>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#shine)"/>
+  <rect x="6.5" y="6.5" width="115" height="115" rx="27.5" fill="none" stroke="#fff" stroke-opacity="0.18"/>
+  <path fill-rule="evenodd" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round" d="M55.13,35.34 L57.63,24.51 L70.37,24.51 L72.87,35.34 L78.00,37.47 L87.42,31.57 L96.43,40.58 L90.53,50.00 L92.66,55.13 L103.49,57.63 L103.49,70.37 L92.66,72.87 L90.53,78.00 L96.43,87.42 L87.42,96.43 L78.00,90.53 L72.87,92.66 L70.37,103.49 L57.63,103.49 L55.13,92.66 L50.00,90.53 L40.58,96.43 L31.57,87.42 L37.47,78.00 L35.34,72.87 L24.51,70.37 L24.51,57.63 L35.34,55.13 L37.47,50.00 L31.57,40.58 L40.58,31.57 L50.00,37.47 Z M76,64 a12,12 0 1 0 -24,0 a12,12 0 1 0 24,0 Z"/>
+</svg>

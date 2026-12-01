@@ -14,6 +14,10 @@ ln -sf "$here/n00b-app" ~/.local/bin/n00b-app
 for f in "$here"/applications/*.desktop; do
   install -m 644 "$f" ~/.local/share/applications/"$(basename "$f")"
 done
+icons=~/.local/share/icons/hicolor/scalable/apps
+mkdir -p "$icons"
+install -m 644 "$here"/icons/*.svg "$icons"/
+gtk-update-icon-cache -f -t ~/.local/share/icons/hicolor >/dev/null 2>&1 || true
 update-desktop-database ~/.local/share/applications 2>/dev/null || true
 python3 "$here/menu-entry.py" add
 # Dreimal «a» öffnet den Assistenten (Hyprland-Lua, geladen aus bindings.lua).
