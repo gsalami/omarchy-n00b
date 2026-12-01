@@ -30,6 +30,12 @@ Alles Agentische bleibt, nur die Bedienung wird mausfreundlich.
 **Aus** stellt genau den Zustand von vorher wieder her: Layout pro Arbeitsfläche,
 Dock-Position, angepinnte Apps.
 
+## Dreimal «a»
+Dreimal schnell hintereinander «a» drücken öffnet den Assistenten, überall. Die drei «a» werden
+wieder gelöscht. Eine andere Taste dazwischen setzt den Zähler zurück, deshalb lösen Wörter wie
+«Banane» nichts aus. Läuft komplett in Hyprland (`hypr/n00b-triple-a.lua`, geladen aus
+`~/.config/hypr/bindings.lua`), ohne Programmstart pro Tastendruck.
+
 ## Ein/aus
 - Omarchy-Menü › **n00b Modus** › Ein / Aus (mit Häkchen), dort auch die drei Apps
 - App-Starter: «n00b Modus»
