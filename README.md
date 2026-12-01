@@ -22,7 +22,9 @@ Alles Agentische bleibt, nur die Bedienung wird mausfreundlich.
   alles aus dem Arch-Archiv. Installation über `pkexec` (normales Passwortfenster).
   Nur Arch-Pakete und Web-Apps, weil Flatpak auf Apple-Silicon (16K-Speicherseiten) oft nicht läuft.
 - **Assistent**: Chatfenster für Claude Code. Erledigt Aufgaben selbst, fragt vor jeder
-  Änderung «Soll ich?», nutzt `pkexec` statt `sudo`. Startfrage möglich:
+  Änderung «Soll ich?», nutzt `pkexec` statt `sudo`. Oben rechts wählbar: **Claude** (Claude Code,
+  dein Claude-Abo) oder **Codex** (Codex CLI, dein ChatGPT-Abo); die Wahl bleibt gespeichert
+  (`~/.config/omarchy-n00b/assistant.json`). Startfrage möglich:
   `n00b-app assistant "Richte meinen Drucker ein"`.
 
 **Aus** stellt genau den Zustand von vorher wieder her: Layout pro Arbeitsfläche,

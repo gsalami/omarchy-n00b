@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 from pathlib import Path
 
@@ -474,6 +475,28 @@ TOOL_LABELS = {
 }
 
 
+CODEX_ITEMS = {"command_execution": "Bash", "file_change": "Edit", "web_search": "WebSearch",
+               "mcp_tool_call": "Skill", "todo_list": "TodoWrite"}
+
+ENGINES = {"claude": "Claude", "codex": "Codex"}
+ASSISTANT_CONFIG = HOME / ".config/omarchy-n00b/assistant.json"
+
+
+def load_engine() -> str:
+    try:
+        engine = json.loads(ASSISTANT_CONFIG.read_text()).get("engine")
+    except (OSError, ValueError):
+        engine = None
+    if engine in ENGINES and has(engine):
+        return engine
+    return next((e for e in ENGINES if has(e)), "claude")
+
+
+def save_engine(engine: str) -> None:
+    ASSISTANT_CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    ASSISTANT_CONFIG.write_text(json.dumps({"engine": engine}) + "\n")
+
+
 class Assistant:
     def __init__(self, app: Adw.Application, question: str = "") -> None:
         self.session: str | None = None
@@ -485,6 +508,14 @@ class Assistant:
         new = Gtk.Button(icon_name="list-add-symbolic", tooltip_text="Neues Gespräch")
         new.connect("clicked", lambda *_: self.reset())
         header.pack_start(new)
+        self.engine = load_engine()
+        engines = [e for e in ENGINES if has(e)] or ["claude"]
+        self.engine_ids = engines
+        self.engine_picker = Gtk.DropDown.new_from_strings([ENGINES[e] for e in engines])
+        self.engine_picker.set_tooltip_text("Welche KI antwortet")
+        self.engine_picker.set_selected(engines.index(self.engine) if self.engine in engines else 0)
+        self.engine_picker.connect("notify::selected", self.on_engine_changed)
+        header.pack_end(self.engine_picker)
         view.add_top_bar(header)
 
         self.list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=16, margin_bottom=16,
@@ -514,6 +545,16 @@ class Assistant:
             GLib.idle_add(lambda: self.send() and False)
 
     # ui -------------------------------------------------------------------
+    def on_engine_changed(self, picker: Gtk.DropDown, _param) -> None:
+        engine = self.engine_ids[picker.get_selected()]
+        if engine == self.engine:
+            return
+        self.engine = engine
+        save_engine(engine)
+        # Each KI keeps its own conversation, so switching starts a new one.
+        self.reset()
+        toast(self.overlay, f"Ab jetzt antwortet {ENGINES[engine]}.")
+
     def reset(self) -> None:
         self.stop()
         self.session = None
@@ -594,12 +635,28 @@ class Assistant:
             self.entry.grab_focus()
 
     # agent ----------------------------------------------------------------
+    def command(self, text: str) -> list[str]:
+        if self.engine == "codex":
+            # Codex has no permission prompts in exec mode; full access lets it use pkexec and pacman.
+            options = ["--json", "--skip-git-repo-check", "-c", 'sandbox_mode="danger-full-access"',
+                       "-c", f"developer_instructions={json.dumps(ASSISTANT_PROMPT)}"]
+            if self.session:
+                return ["codex", "exec", "resume", self.session, *options, text]
+            return ["codex", "exec", *options, text]
+        cmd = ["claude", "-p", text, "--output-format", "stream-json", "--verbose",
+               "--append-system-prompt", ASSISTANT_PROMPT,
+               "--permission-mode", "acceptEdits",
+               "--allowedTools", "Bash", "Read", "Grep", "Glob", "WebSearch", "WebFetch", "Skill", "TodoWrite"]
+        if self.session:
+            cmd += ["--resume", self.session]
+        return cmd
+
     def send(self) -> None:
         text = self.entry.get_text().strip()
         if not text or self.process:
             return
-        if not has("claude"):
-            self.bubble("Der Assistent braucht Claude Code. Es ist auf diesem Computer nicht installiert.", "bot")
+        if not has(self.engine):
+            self.bubble(f"{ENGINES[self.engine]} ist auf diesem Computer nicht installiert.", "bot")
             return
         self.entry.set_text("")
         for widget in self.welcome:
@@ -608,15 +665,10 @@ class Assistant:
         self.bubble(text, "user")
         self.set_status("Denkt nach …")
         self.set_running(True)
-        cmd = ["claude", "-p", text, "--output-format", "stream-json", "--verbose",
-               "--append-system-prompt", ASSISTANT_PROMPT,
-               "--permission-mode", "acceptEdits",
-               "--allowedTools", "Bash", "Read", "Grep", "Glob", "WebSearch", "WebFetch", "Skill", "TodoWrite"]
-        if self.session:
-            cmd += ["--resume", self.session]
         try:
-            self.process = subprocess.Popen(cmd, cwd=str(HOME), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                            stderr=subprocess.PIPE, text=True, start_new_session=True)
+            self.process = subprocess.Popen(self.command(text), cwd=str(HOME), stdin=subprocess.DEVNULL,
+                                            stdout=subprocess.PIPE, stderr=tempfile.TemporaryFile(mode="w+"),
+                                            text=True, start_new_session=True)
         except OSError as exc:
             self.finish(f"Konnte den Assistenten nicht starten: {exc}")
             return
@@ -631,6 +683,7 @@ class Assistant:
             except json.JSONDecodeError:
                 continue
             kind = event.get("type")
+            # Claude Code stream-json
             if event.get("session_id"):
                 self.session = event["session_id"]
             if kind == "assistant":
@@ -642,10 +695,26 @@ class Assistant:
                         GLib.idle_add(self.show_tool, block.get("name", ""), block.get("input", {}))
             elif kind == "result" and event.get("is_error"):
                 error = event.get("result") or "Unbekannter Fehler"
+            # Codex exec --json
+            elif kind == "thread.started":
+                self.session = event.get("thread_id") or self.session
+            elif kind in ("item.started", "item.completed"):
+                item = event.get("item", {})
+                itype = item.get("type")
+                if itype == "agent_message" and kind == "item.completed" and item.get("text", "").strip():
+                    got_text = True
+                    GLib.idle_add(self.show_text, item["text"])
+                elif kind == "item.started" and itype in CODEX_ITEMS:
+                    GLib.idle_add(self.show_tool, CODEX_ITEMS[itype], {})
+            elif kind == "turn.failed":
+                error = (event.get("error") or {}).get("message") or "Unbekannter Fehler"
+            elif kind == "error":
+                error = event.get("message") or "Unbekannter Fehler"
         process.wait()
-        stderr = (process.stderr.read() if process.stderr else "").strip()
         if process.returncode not in (0, None) and not got_text and not error:
-            error = stderr.splitlines()[-1] if stderr else f"Fehler {process.returncode}"
+            process.stderr.seek(0)
+            lines = [l for l in process.stderr.read().strip().splitlines() if l.strip()]
+            error = lines[-1] if lines else f"Fehler {process.returncode}"
         # A stopped run (Anhalten, Neues Gespräch) already reset the window.
         if process is self.process:
             GLib.idle_add(self.finish, error)
@@ -669,7 +738,8 @@ class Assistant:
         self.set_status(None)
         if error:
             if "login" in error.lower() or "auth" in error.lower():
-                error = "Der Assistent ist nicht angemeldet. Bitte einmal im Terminal `claude` starten und anmelden."
+                error = (f"{ENGINES[self.engine]} ist nicht angemeldet. Bitte einmal im Terminal "
+                         f"`{self.engine}` starten und anmelden.")
             self.bubble(f"⚠️ {error}", "bot")
         self.set_running(False)
         return False
