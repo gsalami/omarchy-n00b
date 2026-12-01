@@ -12,6 +12,7 @@ mkdir -p ~/.local/bin ~/.local/share/applications
 ln -sf "$here/omarchy-n00b" ~/.local/bin/omarchy-n00b
 ln -sf "$here/n00b-app" ~/.local/bin/n00b-app
 ln -sf "$here/n00b-ablage" ~/.local/bin/n00b-ablage
+ln -sf "$here/stream/n00b-stream" ~/.local/bin/n00b-stream
 for f in "$here"/applications/*.desktop; do
   install -m 644 "$f" ~/.local/share/applications/"$(basename "$f")"
 done

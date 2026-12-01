@@ -30,7 +30,8 @@ case "${1:-}" in
       remove_ours
       exit 1
     fi
-    omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
+    # A copied plugin only picks up its own files cleanly on a fresh start of the shell.
+    omarchy restart shell >/dev/null 2>&1 || true
     ;;
   aus) remove_ours ;;
   *) sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;

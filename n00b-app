@@ -207,6 +207,8 @@ def settings_tiles() -> list[tuple[str, list[tuple[str, str, str, object]]]]:
             ("video-display-symbolic", "Bildschirm", "Helligkeit, Nachtlicht", panel("omarchy.monitor")),
             ("camera-photo-symbolic", "Bildschirmfoto", "Bereich, Fenster oder ganzer Bildschirm",
              lambda: spawn("omarchy-capture-screenshot", "smart")),
+            ("network-wireless-hotspot-symbolic", "Bildschirm senden", "An einen anderen Computer, z. B. für Zoom",
+             lambda: spawn("n00b-stream", "toggle")),
             ("printer-symbolic", "Drucker", "Drucker hinzufügen und verwalten",
              (lambda: spawn("system-config-printer")) if has("system-config-printer") else None),
             ("scanner-symbolic", "Scanner", "Dokumente einscannen",

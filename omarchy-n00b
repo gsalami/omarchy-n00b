@@ -17,7 +17,7 @@ HERE="$(dirname "$(readlink -f "$0")")"
 LAYOUTS="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/workspace-layouts"
 BACKUP="$STATE/backup"
 
-N00B_APPS=(org.omarchy.n00b.Assistant org.omarchy.n00b.Settings org.omarchy.n00b.Store org.omarchy.n00b.Screenshot org.omarchy.n00b.Ablage)
+N00B_APPS=(org.omarchy.n00b.Assistant org.omarchy.n00b.Settings org.omarchy.n00b.Store org.omarchy.n00b.Screenshot org.omarchy.n00b.Ablage org.omarchy.n00b.Stream)
 
 is_on() { [[ -f $STATE/on ]]; }
 

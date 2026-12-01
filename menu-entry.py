@@ -15,6 +15,7 @@ rows = [
     ('"n00b.settings"', f'{{"icon":"","label":"Einstellungen","action":"{app} settings","description":"WLAN, Bluetooth, Ton, Drucker"}}'),
     ('"n00b.store"', f'{{"icon":"󰏓","label":"App-Store","action":"{app} store","description":"Programme installieren"}}'),
     ('"n00b.screenshot"', '{"icon":"\uf030","label":"Bildschirmfoto","action":"omarchy-capture-screenshot smart","description":"Bereich, Fenster oder alles"}'),
+    ('"n00b.stream"', '{"icon":"\uf26c","label":"Bildschirm senden","action":"n00b-stream toggle","checked":"n00b-stream status","description":"An einen anderen Computer, z. B. für Zoom"}'),
     ('"n00b.ablage"', '{"icon":"\uf01c","label":"Ablage","description":"Fenster beiseitelegen und hervorholen"}'),
     ('"n00b.ablage.zeigen"', '{"icon":"\uf06e","label":"Zeigen / verstecken","action":"n00b-ablage zeigen","description":"Die Ablage ein- oder ausblenden"}'),
     ('"n00b.ablage.ablegen"', '{"icon":"\uf063","label":"Aktuelles Fenster ablegen","action":"n00b-ablage ablegen","description":"Das vorderste Fenster kommt in die Ablage"}'),

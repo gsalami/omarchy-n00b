@@ -123,20 +123,61 @@ EDITS = [
 ]
 
 
-def main() -> int:
-    target = Path(sys.argv[1]) / "DockWindow.qml"
+# A copied plugin counts as third-party and is not handed the shell's config, so without
+# this it would forget the pinned apps and the position. It reads shell.json itself instead.
+DOCK_EDITS = [
+    ("  readonly property var dockConfig: shell && shell.shellConfig && shell.shellConfig.dock ? shell.shellConfig.dock : ({})\n",
+     """  readonly property var dockConfig: shell && shell.shellConfig && shell.shellConfig.dock ? shell.shellConfig.dock : n00bUserDock
+  // n00b: settings read straight from shell.json, since a copied plugin is not given them
+  property var n00bUserDock: ({})
+  property var n00bDefaultDock: ({})
+  function n00bParse(text) {
+    try { var data = JSON.parse(text); return data && data.dock ? data.dock : ({}) } catch (e) { return ({}) }
+  }
+  FileView {
+    path: Quickshell.env("HOME") + "/.config/omarchy/shell.json"
+    watchChanges: true
+    printErrors: false
+    onLoaded: root.n00bUserDock = root.n00bParse(text())
+    onFileChanged: reload()
+  }
+  FileView {
+    path: "/usr/share/omarchy/config/omarchy/shell.json"
+    watchChanges: true
+    printErrors: false
+    onLoaded: root.n00bDefaultDock = root.n00bParse(text())
+    onFileChanged: reload()
+  }
+"""),
+    ("  readonly property var defaultDockConfig: shell && shell.defaultsConfig && shell.defaultsConfig.dock ? shell.defaultsConfig.dock : ({})\n",
+     "  readonly property var defaultDockConfig: shell && shell.defaultsConfig && shell.defaultsConfig.dock ? shell.defaultsConfig.dock : n00bDefaultDock\n"),
+]
+
+
+def apply(target: Path, edits) -> bool:
     text = target.read_text()
     if MARK in text:
-        print("schon angepasst")
-        return 0
-    for anchor, replacement in EDITS:
+        return True
+    for anchor, replacement in edits:
         if text.count(anchor) != 1:
-            print(f"Ankerstelle nicht eindeutig gefunden: {anchor.strip()[:50]!r}", file=sys.stderr)
-            return 1
+            print(f"{target.name}: Ankerstelle nicht eindeutig gefunden: {anchor.strip()[:60]!r}", file=sys.stderr)
+            return False
         text = text.replace(anchor, replacement)
     target.write_text(text)
-    print("angepasst")
-    return 0
+    return True
+
+
+def main() -> int:
+    folder = Path(sys.argv[1])
+    # Check every anchor before writing anything.
+    for name, edits in (("DockWindow.qml", EDITS), ("Dock.qml", DOCK_EDITS)):
+        text = (folder / name).read_text()
+        if MARK not in text and any(text.count(anchor) != 1 for anchor, _ in edits):
+            print(f"{name}: passt nicht zu dieser Omarchy-Version", file=sys.stderr)
+            return 1
+    ok = apply(folder / "DockWindow.qml", EDITS) and apply(folder / "Dock.qml", DOCK_EDITS)
+    print("angepasst" if ok else "fehlgeschlagen")
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

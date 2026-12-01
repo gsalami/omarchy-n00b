@@ -6,10 +6,11 @@ here="$(cd "$(dirname "$0")" && pwd)"
 # Zuerst ausschalten, damit Layouts, Dock und angepinnte Apps zurückkommen.
 [[ -x ~/.local/bin/omarchy-n00b ]] && ~/.local/bin/omarchy-n00b off >/dev/null 2>&1
 
+"$here/stream/n00b-stream" stop >/dev/null 2>&1 || true
 python3 "$here/menu-entry.py" remove
 "$here/dock/n00b-dock" aus >/dev/null 2>&1 || true
 rm -f ~/.config/omarchy/hooks/post-update.d/n00b-dock
-rm -f ~/.local/bin/omarchy-n00b ~/.local/bin/n00b-app ~/.local/bin/n00b-ablage ~/.config/hypr/n00b-triple-a.lua ~/.config/hypr/n00b-scratchpad.lua
+rm -f ~/.local/bin/omarchy-n00b ~/.local/bin/n00b-app ~/.local/bin/n00b-ablage ~/.local/bin/n00b-stream ~/.config/hypr/n00b-triple-a.lua ~/.config/hypr/n00b-scratchpad.lua
 for f in "$here"/applications/*.desktop; do rm -f ~/.local/share/applications/"$(basename "$f")"; done
 for f in "$here"/icons/*.svg; do rm -f ~/.local/share/icons/hicolor/scalable/apps/"$(basename "$f")"; done
 update-desktop-database ~/.local/share/applications 2>/dev/null || true

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bildschirm</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  img { width: 100vw; height: 100vh; object-fit: contain; display: block; }
+  body.idle { cursor: none; }
+  #bar { position: fixed; top: 12px; right: 12px; display: flex; gap: 8px; transition: opacity .3s;
+         font: 14px -apple-system, system-ui, sans-serif; }
+  body.idle #bar { opacity: 0; pointer-events: none; }
+  button { background: rgba(30,30,30,.85); color: #fff; border: 1px solid rgba(255,255,255,.2);
+           border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  button:hover { background: rgba(60,60,60,.9); }
+  #msg { position: fixed; inset: 0; display: none; place-items: center; color: #bbb;
+         font: 18px -apple-system, system-ui, sans-serif; }
+  body.lost #msg { display: grid; }
+</style>
+</head>
+<body>
+<img id="screen" alt="">
+<div id="bar"><button id="fs">Vollbild</button></div>
+<div id="msg">Verbindung unterbrochen … verbinde neu</div>
+<script>
+  const img = document.getElementById("screen");
+  const src = "/stream?k=__TOKEN__";
+  function connect() { img.src = src + "&t=" + Date.now(); }
+  img.onload = () => document.body.classList.remove("lost");
+  img.onerror = () => { document.body.classList.add("lost"); setTimeout(connect, 2000); };
+  connect();
+
+  const fs = document.getElementById("fs");
+  function toggle() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+  fs.onclick = toggle;
+  img.ondblclick = toggle;
+  document.addEventListener("fullscreenchange", () => fs.textContent = document.fullscreenElement ? "Fenster" : "Vollbild");
+  document.addEventListener("keydown", e => { if (e.key === "f") toggle(); });
+
+  let idle;
+  function wake() { document.body.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add("idle"), 2000); }
+  document.addEventListener("mousemove", wake); wake();
+</script>
+</body>
+</html>

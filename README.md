@@ -11,7 +11,7 @@ Alles Agentische bleibt, nur die Bedienung wird mausfreundlich.
 - Fenster an der Titelleiste verschieben, an den Rändern grösser/kleiner ziehen
 
 **Dock** (unten, immer sichtbar)
-- Vorne: **Assistent**, **Einstellungen**, **App-Store**, **Bildschirmfoto**, **Ablage**, danach die bisherigen Apps
+- Vorne: **Assistent**, **Einstellungen**, **App-Store**, **Bildschirmfoto**, **Ablage**, **Bildschirm senden**, danach die bisherigen Apps
 - Offene und minimierte Fenster zurückholen, ⋮⋮⋮ zeigt alle Apps
 - Kurz mit der Maus über einem Symbol: Name und was es tut
 - Rechtsklick zeigt zusätzlich die Kurzbefehle der App (z. B. «Aktuelles Fenster ablegen»)
@@ -51,6 +51,17 @@ haben will, ohne dass sie im Weg sind (Notizen, Assistent, Rechner …).
   (`hypr/n00b-scratchpad.lua`; Omarchy selbst lässt die Ablage gekachelt)
 - Tastatur geht weiter: Super+S zeigt, Super+Alt+S legt ab
 - Terminal: `n00b-ablage zeigen | ablegen | zurueck | alle`
+
+## Bildschirm senden (für Zoom, Teams, Slack, Meet auf einem anderen Computer)
+Klick auf **Bildschirm senden** im Dock startet einen Stream im lokalen Netz; nochmals klicken stoppt.
+Die Mitteilung zeigt Code und Adresse (Adresse liegt in der Zwischenablage). Auf dem anderen Computer
+die Adresse im Browser öffnen (Vollbild: F oder Doppelklick) oder eine eigene App benutzen
+(`stream/MAC-APP.md` beschreibt das Protokoll), dann dieses Fenster im Call teilen.
+- `stream/n00b-stream start | stop | toggle | status`; MJPEG über HTTP, Port 8765, Bonjour `_n00bstream._tcp`
+- Aufnahme mit `wf-recorder`, nur solange jemand zuschaut; Mitteilung, sobald jemand zuschaut
+- Zugang nur mit dem Code; Firewall-Freigabe nur fürs Heimnetz, einmalig mit Passwort
+- Warum nicht NDI: NDI kommt nur als fertig gebautes Programm, das auf Asahi (16K-Speicherseiten) oft nicht läuft,
+  und ein Browser kann NDI nicht anzeigen
 
 ## Bildschirm bedienen (Computer Use)
 Der Assistent kann den Bildschirm ansehen und Maus und Tastatur bedienen, mit Claude und mit Codex.
