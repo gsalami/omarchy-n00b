@@ -140,6 +140,17 @@ Technik: `hypr/n00b-keys-registry.lua` (vor Omarchys Belegungen geladen) merkt s
 `hypr/n00b-mac-keys.lua` (am Ende von `hyprland.lua`) verschiebt die belegten und setzt die Mac-Tasten.
 Tasten gehen wie bei Omarchys Zwischenablage-Kürzeln per `send_key_state` an die App.
 
+## Trackpad beim Tippen
+Omarchy sperrt das Trackpad beim Tippen schon, aber nur 0,2 bis 0,5 Sekunden nach dem letzten
+Tastendruck (fest in libinput, nicht einstellbar). Bei einer kurzen Tipp-Pause verschiebt der
+aufliegende Handballen dann den Zeiger. Darum, nur für das eingebaute MacBook-Trackpad (Asahi):
+- **Handballen früher erkennen**: libinput ignoriert breite Auflageflächen ab 1000 statt 1600
+  (`trackpad/local-overrides.quirks`, nach `/etc/libinput/` durch `trackpad/setup.sh`, braucht
+  einmal das Passwort, wirkt nach dem nächsten Anmelden).
+- **Zeiger etwas träger**: Empfindlichkeit −0.3 statt 0 (`hypr/n00b-trackpad.lua`, wirkt sofort).
+Gilt unabhängig vom Ein/aus-Schalter. Zu träge oder werden Finger ignoriert: die Zahlen in den
+beiden Dateien anpassen.
+
 ## Dreimal «a»
 Dreimal schnell hintereinander «a» drücken öffnet den Assistenten, überall. Die drei «a» werden
 wieder gelöscht. Eine andere Taste dazwischen setzt den Zähler zurück, deshalb lösen Wörter wie

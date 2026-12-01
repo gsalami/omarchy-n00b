@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installiert den n00b Modus für den aktuellen Benutzer (kein sudo nötig).
+# Installiert den n00b Modus für den aktuellen Benutzer (sudo nur für die Trackpad-Handballen-Erkennung).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 
@@ -52,6 +52,11 @@ PY
 ln -sf "$here/hypr/n00b-sitzung.lua" ~/.config/hypr/n00b-sitzung.lua
 grep -qF 'hypr.n00b-sitzung' ~/.config/hypr/hyprland.lua ||
   printf '\n-- n00b Modus: offene Fenster nach dem Neustart wieder öffnen\npcall(require, "hypr.n00b-sitzung")\n' >>~/.config/hypr/hyprland.lua
+# Trackpad: Zeiger etwas träger, Handballen früher erkennen (MacBook mit Asahi).
+ln -sf "$here/hypr/n00b-trackpad.lua" ~/.config/hypr/n00b-trackpad.lua
+grep -qF 'hypr.n00b-trackpad' ~/.config/hypr/hyprland.lua ||
+  printf '\n-- n00b Modus: Trackpad ruhiger beim Tippen\npcall(require, "hypr.n00b-trackpad")\n' >>~/.config/hypr/hyprland.lua
+"$here/trackpad/setup.sh" || echo "Hinweis: Handballen-Erkennung nicht installiert; später mit ./trackpad/setup.sh." >&2
 # Nach Omarchy-Updates das angepasste Dock neu erzeugen.
 mkdir -p ~/.config/omarchy/hooks/post-update.d
 ln -sf "$here/dock/post-update-hook" ~/.config/omarchy/hooks/post-update.d/n00b-dock

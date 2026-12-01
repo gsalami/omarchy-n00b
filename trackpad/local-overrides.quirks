@@ -1,0 +1,9 @@
+# n00b Modus (omarchy-n00b): Handballen auf dem MacBook-Trackpad früher erkennen.
+# libinput ignoriert Berührungen, deren Kontaktfläche über dieser Schwelle liegt.
+# Standard für Apple-Trackpads ist 1600; tiefer = breite Auflage gilt schneller als Handballen.
+# Zu tief (unter ~800) kann auch normale Finger ignorieren.
+[n00b Apple Laptop Touchpad (MTP)]
+MatchUdevType=touchpad
+MatchName=Apple*MTP*
+MatchVendor=0x05AC
+AttrPalmSizeThreshold=1000
