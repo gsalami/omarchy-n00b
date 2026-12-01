@@ -2,6 +2,12 @@
 # Installiert den n00b Modus für den aktuellen Benutzer (kein sudo nötig).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
+
+# Omarchy bringt alles mit; nur zur Sicherheit prüfen.
+if ! command -v omarchy >/dev/null; then echo "Der n00b Modus braucht Omarchy (4.5 oder neuer)." >&2; exit 1; fi
+missing=()
+python3 -c 'import gi; gi.require_version("Adw", "1")' 2>/dev/null || missing+=(python-gobject libadwaita)
+if ((${#missing[@]})); then omarchy pkg add "${missing[@]}"; fi
 mkdir -p ~/.local/bin ~/.local/share/applications
 ln -sf "$here/omarchy-n00b" ~/.local/bin/omarchy-n00b
 ln -sf "$here/n00b-app" ~/.local/bin/n00b-app
@@ -18,3 +24,6 @@ hyprctl reload >/dev/null 2>&1 || true
 echo "Installiert. Ein/aus: Omarchy-Menü › n00b Modus, App-Starter «n00b Modus» oder 'omarchy-n00b toggle'."
 # The shell reads new launchers only when it starts; restart it so the dock finds them.
 if omarchy-shell shell ping >/dev/null 2>&1; then omarchy restart shell >/dev/null 2>&1 || true; fi
+
+# ./install.sh --on schaltet den n00b Modus gleich ein.
+if [[ ${1:-} == --on ]]; then ~/.local/bin/omarchy-n00b on; fi

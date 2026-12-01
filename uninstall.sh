@@ -1,0 +1,21 @@
+#!/bin/bash
+# Entfernt den n00b Modus wieder vollständig (kein sudo nötig).
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+
+# Zuerst ausschalten, damit Layouts, Dock und angepinnte Apps zurückkommen.
+[[ -x ~/.local/bin/omarchy-n00b ]] && ~/.local/bin/omarchy-n00b off >/dev/null 2>&1
+
+python3 "$here/menu-entry.py" remove
+rm -f ~/.local/bin/omarchy-n00b ~/.local/bin/n00b-app ~/.config/hypr/n00b-triple-a.lua
+for f in "$here"/applications/*.desktop; do rm -f ~/.local/share/applications/"$(basename "$f")"; done
+update-desktop-database ~/.local/share/applications 2>/dev/null || true
+
+# Die Zeilen für dreimal «a» aus bindings.lua entfernen.
+if [[ -f ~/.config/hypr/bindings.lua ]]; then
+  sed -i '/^-- n00b Modus: dreimal «a» öffnet den Assistenten$/d; /^pcall(require, "hypr.n00b-triple-a")$/d' ~/.config/hypr/bindings.lua
+fi
+hyprctl reload >/dev/null 2>&1 || true
+rm -rf "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-n00b" ~/.config/omarchy-n00b
+if omarchy-shell shell ping >/dev/null 2>&1; then omarchy restart shell >/dev/null 2>&1 || true; fi
+echo "n00b Modus entfernt. Dieser Ordner kann jetzt gelöscht werden: $here"
