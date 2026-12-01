@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Application
+Name=Bildschirm senden (NDI)
+GenericName=NDI-Bildschirm-Stream
+Comment=Bildschirm als NDI-Quelle ins Netz senden. Der andere Computer wählt sie in einer NDI-App aus. Nochmals klicken stoppt.
+Exec=n00b-ndi toggle
+Icon=org.omarchy.n00b.Stream
+Terminal=false
+Categories=Network;
+Keywords=ndi;stream;bildschirm;teilen;obs;vmix;zoom;teams;
+Actions=Start;Stop;
+
+[Desktop Action Start]
+Name=Starten
+Exec=n00b-ndi start
+
+[Desktop Action Stop]
+Name=Stoppen
+Exec=n00b-ndi stop

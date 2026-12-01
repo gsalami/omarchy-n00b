@@ -93,11 +93,66 @@ local function quit_app()
   end
 end
 
-local function next_window(forward)
+-- ⌘Tab / ⌘< like the Mac: while ⌘ stays down, every Tab (or <) steps further through a
+-- list taken at the first press, most recently used first. Letting go of ⌘ ends it, so a
+-- quick ⌘Tab always goes back to the previous app. A timeout ends it too, should the
+-- release ever get lost.
+local switch = nil -- { kind, targets = { addresses }, index, last }
+
+local function by_recent(a, b)
+  return (a.focus_history_id or 1e9) < (b.focus_history_id or 1e9)
+end
+
+local function switch_targets(kind)
+  local windows = {}
+  for _, window in ipairs(hl.get_windows()) do
+    if window.mapped ~= false and window.workspace and not tostring(window.workspace.name or ""):match("^special") then
+      windows[#windows + 1] = window
+    end
+  end
+  table.sort(windows, by_recent)
+
+  local targets = {}
+  if kind == "app" then
+    -- one entry per app: its most recently used window
+    local seen = {}
+    for _, window in ipairs(windows) do
+      if not seen[window.class] then
+        seen[window.class] = true
+        targets[#targets + 1] = window.address
+      end
+    end
+  else
+    local active = hl.get_active_window()
+    for _, window in ipairs(windows) do
+      if active and window.class == active.class then
+        targets[#targets + 1] = window.address
+      end
+    end
+  end
+  return targets
+end
+
+local function switcher(kind, forward)
   return function()
-    hl.dispatch(hl.dsp.window.cycle_next(forward and nil or { next = false }))
+    local now = os.time()
+    if not switch or switch.kind ~= kind or now - switch.last > 3 then
+      switch = { kind = kind, targets = switch_targets(kind), index = 1 }
+    end
+    switch.last = now
+    local count = #switch.targets
+    if count < 2 then
+      return
+    end
+    switch.index = (switch.index - 1 + (forward and 1 or -1)) % count + 1
+    local address = switch.targets[switch.index]
+    hl.dispatch(hl.dsp.focus({ window = "address:" .. address }))
     hl.dispatch(hl.dsp.window.bring_to_top())
   end
+end
+
+local function end_switch()
+  switch = nil
 end
 
 -- the Mac table ----------------------------------------------------------------
@@ -132,8 +187,11 @@ add("SUPER + comma", "Einstellungen der App (⌘,)", app_key("comma"))
 -- windows and apps
 add("SUPER + Q", "App beenden (⌘Q)", quit_app)
 add("SUPER + H", "Fenster ausblenden (⌘H)", omarchy("SUPER + M"))
-add("SUPER + TAB", "Nächstes Fenster (⌘Tab)", next_window(true))
-add("SUPER + SHIFT + TAB", "Vorheriges Fenster (⇧⌘Tab)", next_window(false))
+add("SUPER + TAB", "Nächste App (⌘Tab)", switcher("app", true))
+add("SUPER + SHIFT + TAB", "Vorherige App (⇧⌘Tab)", switcher("app", false))
+-- code:49 is the key left of Y on the Swiss Mac keyboard (< and >)
+add("SUPER + code:49", "Nächstes Fenster der App (⌘<)", switcher("window", true))
+add("SUPER + SHIFT + code:49", "Vorheriges Fenster der App (⇧⌘<)", switcher("window", false))
 add("SUPER + CTRL + F", "Vollbild (⌃⌘F)", omarchy("SUPER + F"))
 add("SUPER + CTRL + Q", "Bildschirm sperren (⌃⌘Q)", omarchy("SUPER + CTRL + L"))
 add("SUPER + ALT + ESCAPE", "Programm sofort beenden: Fenster anklicken (⌥⌘Esc)", hl.dsp.exec_cmd("hyprctl kill"))
@@ -272,4 +330,10 @@ for _, entry in ipairs(mac) do
     unbind(entry.keys)
   end
   bind(entry.keys, entry.dispatcher, { description = entry.description })
+end
+
+-- Letting go of ⌘ ends a ⌘Tab / ⌘< round. Transparent, non-consuming and ignoring
+-- modifiers, like Omarchy's bind_hold, so the key itself still reaches everything else.
+for _, key in ipairs({ "SUPER_L", "SUPER_R" }) do
+  bind(key, end_switch, { release = true, transparent = true, non_consuming = true, ignore_mods = true })
 end

@@ -7,12 +7,14 @@ here="$(cd "$(dirname "$0")" && pwd)"
 if ! command -v omarchy >/dev/null; then echo "Der n00b Modus braucht Omarchy (4.5 oder neuer)." >&2; exit 1; fi
 missing=()
 python3 -c 'import gi; gi.require_version("Adw", "1")' 2>/dev/null || missing+=(python-gobject libadwaita)
+command -v localsend >/dev/null || missing+=(localsend)   # «Teilen» (wie AirDrop)
+command -v wf-recorder >/dev/null || missing+=(wf-recorder) # «Bildschirm senden»
 if ((${#missing[@]})); then omarchy pkg add "${missing[@]}"; fi
 mkdir -p ~/.local/bin ~/.local/share/applications
 ln -sf "$here/omarchy-n00b" ~/.local/bin/omarchy-n00b
 ln -sf "$here/n00b-app" ~/.local/bin/n00b-app
 ln -sf "$here/n00b-ablage" ~/.local/bin/n00b-ablage
-ln -sf "$here/stream/n00b-stream" ~/.local/bin/n00b-stream
+ln -sf "$here/ndi/n00b-ndi" ~/.local/bin/n00b-ndi
 for f in "$here"/applications/*.desktop; do
   install -m 644 "$f" ~/.local/share/applications/"$(basename "$f")"
 done
@@ -22,6 +24,8 @@ install -m 644 "$here"/icons/*.svg "$icons"/
 gtk-update-icon-cache -f -t ~/.local/share/icons/hicolor >/dev/null 2>&1 || true
 update-desktop-database ~/.local/share/applications 2>/dev/null || true
 python3 "$here/menu-entry.py" add
+# «Bildschirm senden» per NDI: SDK holen und Sender bauen. Ohne NDI läuft der Rest trotzdem.
+"$here/ndi/setup.sh" || echo "Hinweis: NDI nicht eingerichtet; «Bildschirm senden» geht erst nach ./ndi/setup.sh." >&2
 # Dreimal «a» öffnet den Assistenten (Hyprland-Lua, geladen aus bindings.lua).
 ln -sf "$here/hypr/n00b-triple-a.lua" ~/.config/hypr/n00b-triple-a.lua
 grep -qF 'hypr.n00b-triple-a' ~/.config/hypr/bindings.lua ||

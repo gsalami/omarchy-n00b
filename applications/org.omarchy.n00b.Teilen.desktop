@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Name=Teilen
+GenericName=AirDrop
+Comment=Dateien, Ordner oder Text an Geräte in der Nähe senden und empfangen, wie AirDrop. Funktioniert mit iPhone, Android, Mac und Windows (App «LocalSend»).
+Exec=uwsm-app -- localsend
+Icon=org.omarchy.n00b.Teilen
+Terminal=false
+Categories=Network;FileTransfer;
+Keywords=teilen;airdrop;senden;empfangen;localsend;share;datei;handy;
+Actions=Dateien;Ordner;Zwischenablage;
+
+[Desktop Action Dateien]
+Name=Dateien senden …
+Exec=omarchy-menu-share file
+
+[Desktop Action Ordner]
+Name=Ordner senden …
+Exec=omarchy-menu-share folder
+
+[Desktop Action Zwischenablage]
+Name=Kopierten Text senden
+Exec=omarchy-menu-share clipboard

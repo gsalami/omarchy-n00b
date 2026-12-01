@@ -11,7 +11,7 @@ Alles Agentische bleibt, nur die Bedienung wird mausfreundlich.
 - Fenster an der Titelleiste verschieben, an den Rändern grösser/kleiner ziehen
 
 **Dock** (unten, immer sichtbar)
-- Vorne: **Assistent**, **Einstellungen**, **App-Store**, **Bildschirmfoto**, **Ablage**, **Bildschirm senden**, danach die bisherigen Apps
+- Vorne: **Assistent**, **Einstellungen**, **App-Store**, **Bildschirmfoto**, **Ablage**, **Bildschirm senden**, **Teilen**, danach die bisherigen Apps
 - Offene und minimierte Fenster zurückholen, ⋮⋮⋮ zeigt alle Apps
 - Kurz mit der Maus über einem Symbol: Name und was es tut
 - Rechtsklick zeigt zusätzlich die Kurzbefehle der App (z. B. «Aktuelles Fenster ablegen»)
@@ -52,16 +52,27 @@ haben will, ohne dass sie im Weg sind (Notizen, Assistent, Rechner …).
 - Tastatur geht weiter: Super+S zeigt, Super+Alt+S legt ab
 - Terminal: `n00b-ablage zeigen | ablegen | zurueck | alle`
 
-## Bildschirm senden (für Zoom, Teams, Slack, Meet auf einem anderen Computer)
-Klick auf **Bildschirm senden** im Dock startet einen Stream im lokalen Netz; nochmals klicken stoppt.
-Die Mitteilung zeigt Code und Adresse (Adresse liegt in der Zwischenablage). Auf dem anderen Computer
-die Adresse im Browser öffnen (Vollbild: F oder Doppelklick) oder eine eigene App benutzen
-(`stream/MAC-APP.md` beschreibt das Protokoll), dann dieses Fenster im Call teilen.
-- `stream/n00b-stream start | stop | toggle | status`; MJPEG über HTTP, Port 8765, Bonjour `_n00bstream._tcp`
-- Aufnahme mit `wf-recorder`, nur solange jemand zuschaut; Mitteilung, sobald jemand zuschaut
-- Zugang nur mit dem Code; Firewall-Freigabe nur fürs Heimnetz, einmalig mit Passwort
-- Warum nicht NDI: NDI kommt nur als fertig gebautes Programm, das auf Asahi (16K-Speicherseiten) oft nicht läuft,
-  und ein Browser kann NDI nicht anzeigen
+## Bildschirm senden (NDI)
+Klick auf **Bildschirm senden** im Dock schickt den Bildschirm als **NDI-Quelle** ins lokale Netz;
+nochmals klicken stoppt. Kein Code, keine Adresse: Auf dem anderen Computer erscheint die Quelle
+**«RECHNERNAME (Bildschirm)»** in jeder NDI-App, z. B. NDI Studio Monitor, OBS oder vMix.
+Für Zoom, Teams, Slack oder Meet auf dem anderen Computer: **NDI Webcam** (aus den kostenlosen
+NDI Tools) macht daraus eine Kamera, die man im Call auswählt.
+- `n00b-ndi start | stop | toggle | status` (`ndi/n00b-ndi`)
+- Gesendet wird der Bildschirm mit dem Fokus, 1920×1080 bei 30 fps, ohne Ton
+- Aufnahme mit `wf-recorder`, gesendet von einem kleinen eigenen Sender (`ndi/ndi-send.c`, gebaut nach `~/.local/bin/n00b-ndi-send`)
+- Firewall: NDI-Ports nur für das lokale Netz, in dem du gerade bist; pro Netz einmalig mit Passwort
+- **NDI SDK**: darf wegen der NDI-Lizenz nicht im Repo liegen. `ndi/setup.sh` (läuft bei `./install.sh`)
+  lädt es direkt bei NDI und baut das AUR-Paket `ndi-sdk` lokal, auch für ARM64 (Asahi auf Apple Silicon,
+  getestet mit 16K-Speicherseiten). Mit der Installation akzeptierst du die NDI SDK License Agreement.
+  Das Paket aktualisiert sich nicht automatisch; für eine neue Version `./ndi/setup.sh` nach
+  `sudo pacman -R ndi-sdk` erneut ausführen.
+
+## Teilen (wie AirDrop)
+**Teilen** im Dock öffnet LocalSend: Dateien, Ordner oder Text an Geräte in der Nähe senden und
+von dort empfangen. Funktioniert mit iPhone, Android, Mac und Windows, wenn dort die App
+**LocalSend** installiert ist (AirDrop selbst geht nur zwischen Apple-Geräten). Rechtsklick:
+Dateien, Ordner oder kopierten Text direkt senden (Omarchys `omarchy-menu-share`).
 
 ## Bildschirm bedienen (Computer Use)
 Der Assistent kann den Bildschirm ansehen und Maus und Tastatur bedienen, mit Claude und mit Codex.
@@ -121,14 +132,22 @@ wieder gelöscht. Eine andere Taste dazwischen setzt den Zähler zurück, deshal
 - Terminal: `omarchy-n00b on | off | toggle | status`
 
 ## Installation
-`./install.sh` (kein sudo). Legt an:
-- `~/.local/bin/omarchy-n00b` und `~/.local/bin/n00b-app` (Verknüpfungen auf dieses Verzeichnis)
+```
+git clone https://github.com/gsalami/omarchy-n00b ~/Code/omarchy-n00b
+cd ~/Code/omarchy-n00b && ./install.sh --on
+```
+`--on` schaltet den Modus gleich ein. Kein sudo; für Pakete erscheint Omarchys Passwortfenster. Legt an:
+- `~/.local/bin/omarchy-n00b`, `n00b-app`, `n00b-ablage`, `n00b-ndi` (Verknüpfungen auf dieses Verzeichnis)
+- `~/.local/bin/n00b-ndi-send` (gebaut) und das Paket `ndi-sdk` (Passwortfenster), siehe «Bildschirm senden»
 - Starter in `~/.local/share/applications/`
 - einen markierten Block in `~/.config/omarchy/extensions/omarchy-menu.jsonc`
 
 Danach startet es die Omarchy-Oberfläche neu, damit das Dock die neuen Starter kennt.
 
-Voraussetzungen: Omarchy 4.5+, `python-gobject`, `libadwaita`, für den Assistenten `claude`.
+Voraussetzungen: Omarchy 4.5+, `python-gobject`, `libadwaita`, `localsend`, `wf-recorder` (werden bei Bedarf installiert),
+für NDI `base-devel`, für den Assistenten `claude` oder `codex`.
+
+Entfernen: `./uninstall.sh` (das Paket `ndi-sdk` bleibt; `sudo pacman -R ndi-sdk` entfernt es).
 
 ## Warum Omarchy-Updates weiter funktionieren
 Der Modus nutzt nur Omarchys eigene Schalter: den schwebenden Workspace-Modus
