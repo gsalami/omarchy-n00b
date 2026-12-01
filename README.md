@@ -55,6 +55,12 @@ Nach dem Anmelden öffnet es diese Fenster wieder und setzt sie an ihren Platz
 - Terminals kommen im alten Ordner zurück, aber ohne ihren früheren Inhalt.
 - Nur bei eingeschaltetem n00b Modus. Von Hand: `n00b-sitzung zeigen | wiederherstellen | stopp`.
 
+**Terminal-Schrift wächst mit.** Foot liest die Schriftgrösse nur beim Start; Omarchys «Text size»
+ändert darum nur neue Terminals. `n00b-sitzung` merkt die Änderung an `foot.ini` innerhalb einer
+Sekunde und schickt jedem offenen Foot-Fenster Ctrl+0 und Ctrl+Ziffernblock-Plus/-Minus, bis es passt
+(Ziffernblock, weil «=» auf der Schweizer Tastatur Umschalt+0 ist). Fenster, die schon vor der
+vorherigen Änderung offen waren, bleiben unverändert, weil ihre Startgrösse nicht bekannt ist.
+
 ## Ablage (Scratchpad)
 Omarchys Scratchpad heisst im n00b Modus «Ablage»: ein Platz für Fenster, die man griffbereit
 haben will, ohne dass sie im Weg sind (Notizen, Assistent, Rechner …).

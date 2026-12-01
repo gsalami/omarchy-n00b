@@ -11,7 +11,12 @@ Gemerkt wird alle paar Sekunden: Programm, Arbeitsfläche, Position und Größe,
 Terminals der Ordner. Werden Fenster weniger, zählt das erst, wenn es eine Weile so
 bleibt; so überschreibt das Schließen beim Herunterfahren den Stand nicht.
 Läuft nur, solange der n00b Modus an ist.
+
+Nebenbei: Foot liest die Schriftgrösse nur beim Start. Ändert sich die Textgrösse
+(Omarchys «Text size», schreibt foot.ini), bekommen offene Foot-Fenster deshalb
+Ctrl+0 und Ctrl+Ziffernblock-Plus/-Minus geschickt, bis sie zur neuen Grösse passen.
 """
+import re
 import json
 import os
 import shlex
@@ -27,6 +32,7 @@ SNAPSHOT = STATE / "sitzung.json"
 PIDFILE = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "n00b-sitzung.pid"
 
 POLL = 5            # Sekunden zwischen zwei Blicken auf die Fenster
+TICK = 1            # so oft schauen wir, ob sich die Terminal-Schrift geändert hat
 SHRINK_STABLE = 20  # so lange müssen weniger Fenster gleich bleiben, bevor sie zählen
 RESTORE_WAIT = 45   # so lange warten wir höchstens auf wieder geöffnete Fenster
 
@@ -104,6 +110,90 @@ def webapp_url(cls):
     return None
 
 
+# Terminal-Schrift live nachziehen -------------------------------------------
+
+FOOT_INI = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "foot" / "foot.ini"
+
+
+def foot_config():
+    """(Schriftgrösse, Schritt pro Ctrl+=) aus foot.ini, sonst (None, 0.5)."""
+    size, step = None, 0.5
+    try:
+        text = FOOT_INI.read_text()
+    except OSError:
+        return size, step
+    m = re.search(r"^\s*font\s*=.*?:size=([0-9.]+)", text, re.M)
+    if m:
+        size = float(m.group(1))
+    m = re.search(r"^\s*font-size-adjustment\s*=\s*([0-9.]+)\s*$", text, re.M)
+    if m and float(m.group(1)) > 0:
+        step = float(m.group(1))
+    return size, step
+
+
+def foot_windows():
+    """{Fensteradresse: pid} aller Foot-Fenster."""
+    out = {}
+    for c in hyprctl_json("clients") or []:
+        argv = cmdline(c.get("pid") or 0)
+        if argv and os.path.basename(argv[0]) in ("foot", "footclient"):
+            out[c["address"]] = c["pid"]
+    return out
+
+
+def process_start(pid):
+    """Startzeit eines Prozesses (Unix-Zeit) oder None."""
+    try:
+        ticks = int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19])
+        btime = next(int(l.split()[1]) for l in Path("/proc/stat").read_text().splitlines() if l.startswith("btime "))
+        return btime + ticks / os.sysconf("SC_CLK_TCK")
+    except (OSError, ValueError, IndexError, StopIteration):
+        return None
+
+
+def key(address, k):
+    dispatch(f"hl.dsp.send_shortcut({{ mods = \"CTRL\", key = {lua_str(k)}, window = {lua_str('address:' + address)} }})")
+
+
+class FootFont:
+    """Merkt sich, mit welcher Grösse jedes Foot-Fenster gestartet ist (Ctrl+0 führt dorthin)."""
+
+    def __init__(self):
+        self.size, self.step = foot_config()
+        self.started = {}
+
+    def track(self, windows):
+        try:
+            changed = FOOT_INI.stat().st_mtime
+        except OSError:
+            changed = 0
+        for a, pid in windows.items():
+            if a in self.started:
+                continue
+            # Vor der letzten Änderung von foot.ini gestartet: Startgrösse unbekannt, nicht anfassen.
+            started = process_start(pid)
+            self.started[a] = self.size if started is None or started >= changed else None
+        for a in list(self.started):
+            if a not in windows:
+                del self.started[a]
+
+    def tick(self):
+        size, step = foot_config()
+        if size is None or size == self.size:
+            return
+        # Fenster seit dem letzten Blick sind noch mit der alten Grösse gestartet.
+        for a in foot_windows():
+            self.started.setdefault(a, self.size)
+        for a, start in self.started.items():
+            if start is None:
+                continue
+            steps = round((size - start) / step)
+            key(a, "0")
+            for _ in range(abs(steps)):
+                key(a, "KP_Add" if steps > 0 else "KP_Subtract")  # unabhängig vom Tastaturlayout
+        self.size, self.step = size, step
+
+
 # Merken ----------------------------------------------------------------------
 
 def snapshot():
@@ -163,7 +253,15 @@ def watch():
     saved = load()
     saved_sig = signature(saved)
     shrink_sig, shrink_since = None, 0.0
+    font = FootFont()
+    next_look = 0.0
     while ON.exists():
+        font.tick()
+        if time.monotonic() < next_look:
+            time.sleep(TICK)
+            continue
+        next_look = time.monotonic() + POLL
+        font.track(foot_windows())
         current = snapshot()
         if current is not None:  # None: Hyprland ist weg (Herunterfahren) -> nichts anfassen
             sig = signature(current)
@@ -177,7 +275,7 @@ def watch():
             elif time.monotonic() - shrink_since >= SHRINK_STABLE:
                 save(current)
                 saved, saved_sig, shrink_sig = current, sig, None
-        time.sleep(POLL)
+        time.sleep(TICK)
 
 
 def stop():
