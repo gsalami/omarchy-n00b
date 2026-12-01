@@ -130,6 +130,9 @@ def theme_css() -> str:
     .chip:hover {{ background: {selection}; }}
     .bubble-bot {{ background: {raised}; }}
     entry, searchentry {{ background: {raised}; }}
+    .prompt {{ background: {raised}; border-radius: 12px; border: 1px solid alpha({selection}, 0.9); }}
+    .prompt:focus-within {{ border-color: {accent}; }}
+    .prompt textview, .prompt textview text, .prompt scrolledwindow {{ background: transparent; }}
     """
     return css
 
@@ -635,6 +638,51 @@ def save_engine(engine: str) -> None:
     ASSISTANT_CONFIG.write_text(json.dumps({"engine": engine}) + "\n")
 
 
+
+class PromptBox(Gtk.Overlay):
+    """Multi-line input that grows with its text (up to a few lines, then scrolls).
+    Enter sends, Shift+Enter starts a new line. Offers the bits of Gtk.Entry the assistant uses."""
+
+    def __init__(self, placeholder: str, on_send) -> None:
+        super().__init__(hexpand=True)
+        self.add_css_class("prompt")
+        self.view = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, accepts_tab=False,
+                                 top_margin=9, bottom_margin=9, left_margin=12, right_margin=12)
+        self.view.add_css_class("prompt-text")
+        self.scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER,
+                                           propagate_natural_height=True, max_content_height=170, child=self.view)
+        self.set_child(self.scroller)
+        self.placeholder = Gtk.Label(label=placeholder, xalign=0, halign=Gtk.Align.START, valign=Gtk.Align.START,
+                                     margin_start=14, margin_top=9, can_target=False)
+        self.placeholder.add_css_class("dim-label")
+        self.add_overlay(self.placeholder)
+        self.buffer = self.view.get_buffer()
+        self.buffer.connect("changed", lambda *_: self.placeholder.set_visible(self.buffer.get_char_count() == 0))
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", self.on_key)
+        self.view.add_controller(keys)
+        self.on_send = on_send
+
+    def on_key(self, _ctl, keyval, _code, state) -> bool:
+        if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) and not state & Gdk.ModifierType.SHIFT_MASK:
+            self.on_send()
+            return True
+        return False
+
+    def get_text(self) -> str:
+        return self.buffer.get_text(self.buffer.get_start_iter(), self.buffer.get_end_iter(), False)
+
+    def set_text(self, text: str) -> None:
+        self.buffer.set_text(text)
+
+    def grab_focus(self) -> bool:
+        return self.view.grab_focus()
+
+    def set_sensitive(self, sensitive: bool) -> None:
+        super().set_sensitive(sensitive)
+        self.view.set_editable(sensitive)
+
+
 class Assistant:
     def __init__(self, app: Adw.Application, question: str = "") -> None:
         self.session: str | None = None
@@ -663,12 +711,12 @@ class Assistant:
         view.set_content(self.scroller)
 
         bottom = Gtk.Box(spacing=8, margin_top=8, margin_bottom=12, margin_start=12, margin_end=12)
-        self.entry = Gtk.Entry(hexpand=True, placeholder_text="Was soll ich für dich tun?")
-        self.entry.connect("activate", lambda *_: self.send())
+        self.entry = PromptBox("Was soll ich für dich tun?  (Umschalt+Enter: neue Zeile)", lambda: self.send())
         self.send_button = Gtk.Button(icon_name="go-up-symbolic", tooltip_text="Senden")
         self.send_button.add_css_class("suggested-action")
         self.send_button.add_css_class("circular")
         self.send_button.connect("clicked", lambda *_: self.on_send_button())
+        self.send_button.set_valign(Gtk.Align.END)
         bottom.append(self.entry)
         bottom.append(self.send_button)
         view.add_bottom_bar(bottom)
