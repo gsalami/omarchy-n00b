@@ -2,10 +2,10 @@
 # n00b Modus: Omarchy mit der Maus statt mit der Tastatur.
 #
 # An:  alle Arbeitsflächen mit freien Fenstern (Titelleiste mit −, □, ×),
-#      Dock unten immer sichtbar, Fenster-Knöpfe auch in GTK-Apps.
+#      Dock unten immer sichtbar.
 # Aus: stellt genau den Zustand von vorher wieder her.
 #
-# Nutzt nur Omarchys eigene Schalter (Workspace-Layouts, Dock, gsettings),
+# Nutzt nur Omarchys eigene Schalter (Workspace-Layouts, Dock),
 # deshalb laufen Omarchy-Updates normal weiter.
 #
 # Aufruf: omarchy-n00b on | off | toggle | status
@@ -15,7 +15,8 @@ set -euo pipefail
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-n00b"
 LAYOUTS="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/workspace-layouts"
 BACKUP="$STATE/backup"
-BUTTONS="appmenu:minimize,maximize,close"
+
+N00B_APPS=(org.omarchy.n00b.Assistant org.omarchy.n00b.Settings org.omarchy.n00b.Store)
 
 is_on() { [[ -f $STATE/on ]]; }
 
@@ -34,21 +35,23 @@ turn_on() {
   # Vorher-Zustand sichern.
   rm -rf "$BACKUP/layouts"
   cp -a "$LAYOUTS" "$BACKUP/layouts"
-  gsettings get org.gnome.desktop.wm.preferences button-layout >"$BACKUP/button-layout" 2>/dev/null || echo "''" >"$BACKUP/button-layout"
   omarchy dock autohide >"$BACKUP/dock-autohide" 2>/dev/null || echo off >"$BACKUP/dock-autohide"
   omarchy dock position >"$BACKUP/dock-position" 2>/dev/null || echo bottom >"$BACKUP/dock-position"
+  omarchy dock pinned >"$BACKUP/dock-pinned" 2>/dev/null || : >"$BACKUP/dock-pinned"
 
   # Alle Arbeitsflächen frei schwebend, auch die, die schon Fenster haben.
   rm -f "$LAYOUTS"/[0-9]*.lua
   printf 'o.workspace_mode({ default = "floating" })\n' >"$LAYOUTS/default.lua"
 
-  gsettings set org.gnome.desktop.wm.preferences button-layout "$BUTTONS" 2>/dev/null || true
   omarchy dock autohide off >/dev/null 2>&1 || true
   omarchy dock position bottom >/dev/null 2>&1 || true
+  # Einstellungen, App-Store und Assistent vorne ins Dock, danach die bisherigen Apps.
+  mapfile -t pinned <"$BACKUP/dock-pinned"
+  omarchy dock pinned "${N00B_APPS[@]}" $(printf '%s\n' "${pinned[@]}" | grep -vxF -f <(printf '%s\n' "${N00B_APPS[@]}")) >/dev/null 2>&1 || true
 
   touch "$STATE/on"
   refresh
-  notify "An: Fenster frei verschieben, Knöpfe oben rechts, Apps im Dock unten."
+  notify "An: Fenster frei verschieben, Knöpfe oben rechts. Unten im Dock: Assistent, Einstellungen und App-Store."
   echo "n00b Modus an."
 }
 
@@ -61,9 +64,12 @@ turn_off() {
   else
     rm -f "$LAYOUTS/default.lua"
   fi
-  gsettings set org.gnome.desktop.wm.preferences button-layout "$(tr -d "'" <"$BACKUP/button-layout" 2>/dev/null)" 2>/dev/null || true
   omarchy dock autohide "$(cat "$BACKUP/dock-autohide" 2>/dev/null || echo off)" >/dev/null 2>&1 || true
   omarchy dock position "$(cat "$BACKUP/dock-position" 2>/dev/null || echo bottom)" >/dev/null 2>&1 || true
+  if [[ -s $BACKUP/dock-pinned ]]; then
+    mapfile -t pinned <"$BACKUP/dock-pinned"
+    omarchy dock pinned "${pinned[@]}" >/dev/null 2>&1 || true
+  fi
 
   rm -f "$STATE/on"
   refresh

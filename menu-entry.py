@@ -1,23 +1,38 @@
 #!/usr/bin/env python3
-"""Adds or removes the «n00b Modus» row in ~/.config/omarchy/extensions/omarchy-menu.jsonc."""
-import os, re, sys
+"""Adds or removes the «n00b Modus» submenu in ~/.config/omarchy/extensions/omarchy-menu.jsonc."""
+import sys
 from pathlib import Path
 
 path = Path.home() / ".config/omarchy/extensions/omarchy-menu.jsonc"
-bin_path = Path.home() / ".local/bin/omarchy-n00b"
+local_bin = Path.home() / ".local/bin"
 MARK = "// omarchy-n00b"
-entry = (f'  "n00b": {{"icon":"󰍽","label":"n00b Modus","action":"{bin_path} toggle",'
-         f'"checked":"{bin_path} status","description":"Maus statt Tastatur: freie Fenster, Titelleisten, Dock"}}{{comma}} {MARK}\n')
+toggle = local_bin / "omarchy-n00b"
+app = local_bin / "n00b-app"
+rows = [
+    ('"n00b"', '{"icon":"󰍽","label":"n00b Modus","description":"Maus statt Tastatur"}'),
+    ('"n00b.toggle"', f'{{"icon":"󰍽","label":"Ein / Aus","action":"{toggle} toggle","checked":"{toggle} status","description":"Freie Fenster, Titelleisten, Dock"}}'),
+    ('"n00b.assistant"', f'{{"icon":"󰭹","label":"Assistent","action":"{app} assistant","description":"Einfach fragen, er erledigt es"}}'),
+    ('"n00b.settings"', f'{{"icon":"","label":"Einstellungen","action":"{app} settings","description":"WLAN, Bluetooth, Ton, Drucker"}}'),
+    ('"n00b.store"', f'{{"icon":"󰏓","label":"App-Store","action":"{app} store","description":"Programme installieren"}}'),
+]
 
+BEGIN, END = "  // omarchy-n00b begin\n", "  // omarchy-n00b end\n"
 text = path.read_text() if path.exists() else "{\n}\n"
-lines = [l for l in text.splitlines(keepends=True) if MARK not in l]
+lines, skipping = [], False
+for line in text.splitlines(keepends=True):
+    if line.strip() == BEGIN.strip():
+        skipping = True
+    elif line.strip() == END.strip():
+        skipping = False
+    elif not skipping and MARK not in line:  # MARK: rows written inline by older versions
+        lines.append(line)
 if sys.argv[1:] == ["add"]:
-    # Insert first, right after the opening brace; a comma only when other entries follow.
+    # Only whole-line comments are allowed; trailing commas are fine for Omarchy's parser.
     opening = next(i for i, l in enumerate(lines) if l.strip().startswith("{"))
-    others = any(l.strip().startswith('"') for l in lines)
-    lines.insert(opening + 1, entry.replace("{comma}", "," if others else ""))
+    block = [BEGIN] + [f"  {key}: {value},\n" for key, value in rows] + [END]
+    lines[opening + 1:opening + 1] = block
 path.parent.mkdir(parents=True, exist_ok=True)
-cp = path.with_suffix(".jsonc.bak-n00b")
-if not cp.exists() and path.exists():
-    cp.write_text(text)
+backup = path.with_suffix(".jsonc.bak-n00b")
+if not backup.exists() and path.exists():
+    backup.write_text(text)
 path.write_text("".join(lines))

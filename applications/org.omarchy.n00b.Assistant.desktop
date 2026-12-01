@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Assistent
+Comment=Einfach fragen, er erledigt es für dich
+Exec=n00b-app assistant
+Icon=internet-chat
+Terminal=false
+StartupWMClass=org.omarchy.n00b.Assistant
+Categories=Utility;
+Keywords=assistent;hilfe;ki;ai;claude;fragen;

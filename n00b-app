@@ -1,0 +1,715 @@
+#!/usr/bin/env python3
+"""n00b Modus: three mouse-first windows for Omarchy.
+
+  n00b-app settings    Einstellungen: big tiles that open Omarchy's own panels and menus
+  n00b-app store       App-Store: curated apps and web apps, install/remove with a click
+  n00b-app assistant   Assistent: chat with Claude Code instead of using the terminal
+
+Everything privileged goes through pkexec, so the user sees Omarchy's normal password dialog.
+"""
+from __future__ import annotations
+
+import html
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+gi.require_version("Gdk", "4.0")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+HOME = Path.home()
+APPS_DIR = HOME / ".local/share/applications"
+ICON_CDN = "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/"
+
+
+# --------------------------------------------------------------------------- helpers
+
+def spawn(*cmd: str) -> None:
+    """Start something detached from this window."""
+    try:
+        subprocess.Popen(list(cmd), start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
+
+
+def has(command: str) -> bool:
+    return shutil.which(command) is not None
+
+
+def run_in_thread(work, done) -> None:
+    """Run work() in a thread and hand its result (or exception) to done() on the GTK thread."""
+    def target():
+        try:
+            result, error = work(), None
+        except Exception as exc:  # noqa: BLE001 - shown to the user
+            result, error = None, exc
+        GLib.idle_add(done, result, error)
+    threading.Thread(target=target, daemon=True).start()
+
+
+def load_css() -> None:
+    provider = Gtk.CssProvider()
+    provider.load_from_string("""
+    .tile { padding: 14px 10px; border-radius: 14px; min-width: 150px; }
+    .tile-title { font-weight: 700; font-size: 1.05em; }
+    .tile-sub { opacity: 0.65; font-size: 0.85em; }
+    .bubble { padding: 10px 14px; border-radius: 14px; }
+    .bubble-user { background: alpha(@accent_bg_color, 0.85); color: @accent_fg_color; }
+    .bubble-bot { background: alpha(@view_fg_color, 0.07); }
+    .bubble-tool { opacity: 0.6; font-size: 0.85em; padding: 2px 14px; }
+    .chip { border-radius: 99px; padding: 6px 14px; }
+    .hero { font-size: 1.6em; font-weight: 800; }
+    """)
+    Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider,
+                                              Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+
+def toast(overlay: Adw.ToastOverlay, text: str) -> None:
+    overlay.add_toast(Adw.Toast(title=text, timeout=4))
+
+
+# --------------------------------------------------------------------------- Einstellungen
+
+def settings_tiles() -> list[tuple[str, list[tuple[str, str, str, object]]]]:
+    panel = lambda name: (lambda: spawn("omarchy-shell", "shell", "toggle", name))  # noqa: E731
+    menu = lambda route: (lambda: spawn("omarchy-menu", "toggle", route))  # noqa: E731
+    me = str(HERE / "n00b-app")
+    groups = [
+        ("Verbindungen", [
+            ("network-wireless-symbolic", "WLAN", "Netzwerk wählen, verbinden", panel("omarchy.network")),
+            ("bluetooth-symbolic", "Bluetooth", "Kopfhörer, Maus, Tastatur", panel("omarchy.bluetooth")),
+        ]),
+        ("Geräte", [
+            ("audio-volume-high-symbolic", "Ton", "Lautstärke, Lautsprecher, Mikrofon", panel("omarchy.audio")),
+            ("video-display-symbolic", "Bildschirm", "Helligkeit, Nachtlicht", panel("omarchy.monitor")),
+            ("printer-symbolic", "Drucker", "Drucker hinzufügen und verwalten",
+             (lambda: spawn("system-config-printer")) if has("system-config-printer") else None),
+            ("scanner-symbolic", "Scanner", "Dokumente einscannen",
+             (lambda: spawn("simple-scan")) if has("simple-scan") else None),
+        ]),
+        ("Aussehen", [
+            ("applications-graphics-symbolic", "Design", "Farben und Stil", menu("appearance.theme")),
+            ("preferences-desktop-wallpaper-symbolic", "Hintergrund", "Hintergrundbild wechseln", menu("appearance.background")),
+        ]),
+        ("System", [
+            ("system-software-install-symbolic", "Apps", "Programme installieren und entfernen", lambda: spawn(me, "store")),
+            ("software-update-available-symbolic", "Updates", "System aktualisieren (mit Sicherung)",
+             lambda: spawn("omarchy-launch-floating-terminal-with-presentation", "omarchy-update")),
+            ("system-shutdown-symbolic", "Energie", "Sperren, Neustart, Ausschalten", panel("omarchy.power")),
+            ("chat-symbolic", "Assistent", "Einfach fragen, er erledigt es", lambda: spawn(me, "assistant")),
+            ("input-keyboard-symbolic", "Tastenkürzel", "Für Fortgeschrittene", menu("learn.keybindings")),
+            ("input-mouse-symbolic", "n00b Modus aus", "Zurück zum Tastatur-Omarchy",
+             lambda: spawn(str(HERE / "omarchy-n00b"), "off")),
+        ]),
+    ]
+    # Tiles whose tool is missing get an install action instead of silently disappearing.
+    fixed = []
+    for title, tiles in groups:
+        row = []
+        for icon, name, sub, action in tiles:
+            if action is None:
+                sub = "Noch nicht installiert: im App-Store holen"
+                action = lambda: spawn(me, "store")  # noqa: E731
+            row.append((icon, name, sub, action))
+        fixed.append((title, row))
+    return fixed
+
+
+def build_settings(app: Adw.Application) -> Adw.ApplicationWindow:
+    win = Adw.ApplicationWindow(application=app, title="Einstellungen", default_width=760, default_height=680)
+    overlay = Adw.ToastOverlay()
+    view = Adw.ToolbarView()
+    page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_top=20, margin_bottom=24,
+                   margin_start=24, margin_end=24)
+    for title, tiles in settings_tiles():
+        heading = Gtk.Label(label=title, xalign=0)
+        heading.add_css_class("title-4")
+        page.append(heading)
+        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4,
+                           min_children_per_line=2, column_spacing=12, row_spacing=12, homogeneous=True)
+        for icon, name, sub, action in tiles:
+            button = Gtk.Button()
+            button.add_css_class("tile")
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            image = Gtk.Image.new_from_icon_name(icon)
+            image.set_pixel_size(36)
+            box.append(image)
+            label = Gtk.Label(label=name)
+            label.add_css_class("tile-title")
+            box.append(label)
+            hint = Gtk.Label(label=sub, wrap=True, justify=Gtk.Justification.CENTER, max_width_chars=18)
+            hint.add_css_class("tile-sub")
+            box.append(hint)
+            button.set_child(box)
+            button.set_tooltip_text(sub)
+            button.connect("clicked", lambda _b, a=action: a())
+            flow.append(button)
+        page.append(flow)
+    scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+    scroller.set_child(Adw.Clamp(maximum_size=900, child=page))
+    view.set_content(scroller)
+    overlay.set_child(view)
+    win.set_content(overlay)
+    return win
+
+
+# --------------------------------------------------------------------------- App-Store
+
+# (name, description, icon, kind, target, desktop-id)
+#   kind "pkg": target = space-separated Arch packages (all checked against the aarch64 repos)
+#   kind "web": target = URL; installed as an Omarchy web app
+CATALOG: list[tuple[str, list[tuple[str, str, str, str, str, str]]]] = [
+    ("Büro", [
+        ("LibreOffice", "Texte, Tabellen, Präsentationen (wie Word, Excel, PowerPoint)", "libreoffice-main",
+         "pkg", "libreoffice-fresh libreoffice-fresh-de", "libreoffice-startcenter"),
+        ("Microsoft 365", "Word, Excel, PowerPoint, OneDrive im Browser", "microsoft-365",
+         "web", "https://www.office.com/", "Microsoft 365"),
+        ("Outlook", "Microsoft-Mail und -Kalender", "microsoft-outlook", "web", "https://outlook.office.com/mail/", "Outlook"),
+        ("Teams", "Microsoft-Chat und Videocalls", "microsoft-teams", "web", "https://teams.microsoft.com/", "Teams"),
+        ("Google Docs", "Texte im Browser, gemeinsam bearbeiten", "google-docs", "web", "https://docs.google.com/document/", "Google Docs"),
+        ("Google Tabellen", "Tabellen im Browser", "google-sheets", "web", "https://docs.google.com/spreadsheets/", "Google Tabellen"),
+        ("Google Kalender", "Termine im Browser", "google-calendar", "web", "https://calendar.google.com/", "Google Kalender"),
+        ("Thunderbird", "E-Mail-Programm für alle Konten", "org.mozilla.Thunderbird", "pkg",
+         "thunderbird thunderbird-i18n-de", "org.mozilla.Thunderbird"),
+        ("Texteditor", "Einfacher Notizblock für schnellen Text", "org.gnome.TextEditor", "pkg",
+         "gnome-text-editor", "org.gnome.TextEditor"),
+        ("Rechner", "Taschenrechner", "org.gnome.Calculator", "pkg", "gnome-calculator", "org.gnome.Calculator"),
+        ("Xournal++", "PDFs ausfüllen, unterschreiben, Notizen", "com.github.xournalpp.xournalpp", "pkg",
+         "xournalpp", "com.github.xournalpp.xournalpp"),
+        ("Dokumentenscanner", "Mit dem Scanner einscannen", "org.gnome.SimpleScan", "pkg", "simple-scan", "org.gnome.SimpleScan"),
+        ("Drucker-Einstellungen", "Drucker hinzufügen und verwalten", "printer", "pkg",
+         "system-config-printer", "system-config-printer"),
+    ]),
+    ("Kommunikation", [
+        ("Signal", "Sicherer Messenger", "signal-desktop", "pkg", "signal-desktop", "signal-desktop"),
+        ("Telegram", "Messenger", "org.telegram.desktop", "pkg", "telegram-desktop", "org.telegram.desktop"),
+        ("Zoom", "Videocalls", "zoom-alt", "web", "https://app.zoom.us/wc/home", "Zoom"),
+    ]),
+    ("Internet", [
+        ("Firefox", "Webbrowser", "firefox", "pkg", "firefox firefox-i18n-de", "firefox"),
+        ("Chromium", "Webbrowser", "chromium", "pkg", "chromium", "chromium"),
+        ("ChatGPT", "KI-Chat im Browser", "chatgpt", "web", "https://chatgpt.com/", "ChatGPT"),
+        ("Claude", "KI-Chat im Browser", "claude-ai", "web", "https://claude.ai/", "Claude"),
+    ]),
+    ("Bilder & Design", [
+        ("Bildbetrachter", "Fotos ansehen", "org.gnome.Loupe", "pkg", "loupe", "org.gnome.Loupe"),
+        ("Canva", "Grafiken und Präsentationen im Browser", "canva", "web", "https://www.canva.com/", "Canva"),
+        ("Figma", "Design im Browser", "figma", "web", "https://www.figma.com/", "Figma"),
+        ("GIMP", "Fotos bearbeiten", "gimp", "pkg", "gimp", "gimp"),
+        ("Inkscape", "Vektorgrafiken und Logos", "org.inkscape.Inkscape", "pkg", "inkscape", "org.inkscape.Inkscape"),
+        ("Krita", "Digital malen", "org.kde.krita", "pkg", "krita", "org.kde.krita"),
+    ]),
+    ("Musik & Video", [
+        ("VLC", "Spielt jedes Video und jede Musik", "vlc", "pkg", "vlc", "vlc"),
+        ("Spotify", "Musik im Browser", "spotify", "web", "https://open.spotify.com/", "Spotify"),
+        ("Audacity", "Ton aufnehmen und schneiden", "audacity", "pkg", "audacity", "audacity"),
+        ("Kdenlive", "Videos schneiden", "org.kde.kdenlive", "pkg", "kdenlive", "org.kde.kdenlive"),
+        ("OBS Studio", "Bildschirm aufnehmen und streamen", "com.obsproject.Studio", "pkg", "obs-studio", "com.obsproject.Studio"),
+    ]),
+    ("Werkzeuge", [
+        ("Archive", "ZIP-Dateien öffnen und erstellen", "org.gnome.FileRoller", "pkg", "file-roller", "org.gnome.FileRoller"),
+        ("Datensicherung", "Automatische Backups deiner Dateien", "org.gnome.DejaDup", "pkg", "deja-dup", "org.gnome.DejaDup"),
+        ("Uhren", "Wecker, Timer, Weltzeit", "org.gnome.clocks", "pkg", "gnome-clocks", "org.gnome.clocks"),
+        ("Wetter", "Wettervorhersage", "org.gnome.Weather", "pkg", "gnome-weather", "org.gnome.Weather"),
+    ]),
+]
+
+PACKAGE_NAME = re.compile(r"^[a-z0-9@._+-]+$")
+
+
+def installed_packages() -> set[str]:
+    out = subprocess.run(["pacman", "-Qq"], capture_output=True, text=True).stdout
+    return set(out.split())
+
+
+def web_app_installed(name: str) -> bool:
+    return (APPS_DIR / f"{name}.desktop").exists()
+
+
+def pacman_search(term: str) -> list[tuple[str, str, bool]]:
+    out = subprocess.run(["pacman", "-Ss", "--", term], capture_output=True, text=True, timeout=20).stdout
+    results, lines = [], out.splitlines()
+    for i in range(0, len(lines) - 1, 2):
+        head, desc = lines[i], lines[i + 1].strip()
+        name = head.split(" ", 1)[0].split("/", 1)[-1]
+        results.append((name, desc, "[installed" in head))
+    return results[:60]
+
+
+def privileged(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["pkexec", *args], capture_output=True, text=True)
+
+
+def pkexec_error(proc: subprocess.CompletedProcess) -> str:
+    if proc.returncode in (126, 127):
+        return "Abgebrochen (kein Passwort eingegeben)."
+    text = (proc.stderr or proc.stdout or "").strip().splitlines()
+    msg = next((l for l in text if "error" in l.lower() or "fehler" in l.lower()), text[-1] if text else "")
+    if "unable to lock database" in msg:
+        return "Gerade läuft schon eine Installation oder ein Update. Bitte kurz warten."
+    return msg or f"Fehler {proc.returncode}"
+
+
+class Store:
+    def __init__(self, app: Adw.Application) -> None:
+        self.win = Adw.ApplicationWindow(application=app, title="App-Store", default_width=820, default_height=760)
+        self.overlay = Adw.ToastOverlay()
+        view = Adw.ToolbarView()
+        header = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
+        self.search = Gtk.SearchEntry(placeholder_text="App suchen, z. B. «zip» oder «pdf»", hexpand=True)
+        self.search.set_size_request(380, -1)
+        header.set_title_widget(self.search)
+        view.add_top_bar(header)
+        self.page = Adw.PreferencesPage()
+        view.set_content(self.page)
+        self.overlay.set_child(view)
+        self.win.set_content(self.overlay)
+        self.shown_groups: list[Adw.PreferencesGroup] = []
+        self.busy: set[str] = set()
+        self.search_results: list[tuple[str, str, bool]] = []
+        self.search_term = ""
+        self.search_id = 0
+        self.search.connect("search-changed", self.on_search)
+        self.refresh()
+
+    # rows -----------------------------------------------------------------
+    def refresh(self) -> None:
+        installed = installed_packages()
+        for group in self.shown_groups:
+            self.page.remove(group)
+        self.shown_groups = []
+        term = self.search_term.lower()
+        for category, apps in CATALOG:
+            group = Adw.PreferencesGroup(title=GLib.markup_escape_text(category))
+            count = 0
+            for name, desc, icon, kind, target, desktop in apps:
+                if term and term not in f"{name} {desc} {target}".lower():
+                    continue
+                if kind == "pkg":
+                    is_installed = all(p in installed for p in target.split()[:1])
+                else:
+                    is_installed = web_app_installed(desktop)
+                group.add(self.app_row(name, desc, icon, kind, target, desktop, is_installed))
+                count += 1
+            if count:
+                self.page.add(group)
+                self.shown_groups.append(group)
+        if term and len(term) >= 3:
+            group = Adw.PreferencesGroup(title="Weitere Programme", description="Aus dem Arch-Paketarchiv (eher technisch)")
+            if not self.search_results:
+                group.add(Adw.ActionRow(title="Keine weiteren Treffer"))
+            for pkg, desc, inst in self.search_results:
+                group.add(self.app_row(pkg, desc, None, "pkg", pkg, pkg, pkg in installed or inst))
+            self.page.add(group)
+            self.shown_groups.append(group)
+
+    def app_row(self, name, desc, icon, kind, target, desktop, is_installed) -> Adw.ActionRow:
+        row = Adw.ActionRow(title=GLib.markup_escape_text(name), subtitle=GLib.markup_escape_text(desc))
+        theme = Gtk.IconTheme.get_for_display(self.win.get_display())
+        image = Gtk.Image(pixel_size=32)
+        web_icon = HOME / ".local/share/icons/hicolor/256x256/apps" / f"{re.sub(r'[^a-z0-9]+', '-', desktop.lower()).strip('-')}.png"
+        if kind == "web" and web_icon.exists():
+            image.set_from_file(str(web_icon))
+        elif icon and theme.has_icon(icon):
+            image.set_from_icon_name(icon)
+        elif kind == "web":
+            image.set_from_icon_name("web-browser-symbolic")
+        else:
+            image.set_from_icon_name("application-x-executable-symbolic")
+        row.add_prefix(image)
+        key = f"{kind}:{target}"
+        if key in self.busy:
+            spinner = Adw.Spinner()
+            row.add_suffix(spinner)
+            return row
+        if is_installed:
+            if desktop and (kind == "web" or self.desktop_exists(desktop)):
+                open_button = Gtk.Button(label="Öffnen", valign=Gtk.Align.CENTER)
+                open_button.add_css_class("suggested-action")
+                if kind == "web":
+                    open_button.connect("clicked", lambda *_: spawn("omarchy-launch-webapp", target))
+                else:
+                    open_button.connect("clicked", lambda *_: spawn("gtk-launch", desktop))
+                row.add_suffix(open_button)
+            remove = Gtk.Button(icon_name="user-trash-symbolic", valign=Gtk.Align.CENTER, tooltip_text="Entfernen")
+            remove.add_css_class("flat")
+            remove.connect("clicked", lambda *_: self.confirm_remove(name, kind, target, desktop))
+            row.add_suffix(remove)
+        else:
+            install = Gtk.Button(label="Installieren", valign=Gtk.Align.CENTER)
+            install.connect("clicked", lambda *_: self.install(name, kind, target, desktop, icon))
+            row.add_suffix(install)
+        return row
+
+    @staticmethod
+    def desktop_exists(desktop: str) -> bool:
+        return any((d / f"{desktop}.desktop").exists()
+                   for d in (APPS_DIR, Path("/usr/share/applications"), Path("/usr/local/share/applications")))
+
+    # actions --------------------------------------------------------------
+    def install(self, name, kind, target, desktop, icon) -> None:
+        key = f"{kind}:{target}"
+        if kind == "pkg":
+            packages = target.split()
+            if not all(PACKAGE_NAME.match(p) for p in packages):
+                return
+            work = lambda: privileged("pacman", "-S", "--needed", "--noconfirm", *packages)  # noqa: E731
+        else:
+            icon_ref = f"{ICON_CDN}{icon}.png" if icon else "web-browser"
+            work = lambda: subprocess.run(["omarchy-webapp-install", desktop, target, icon_ref],  # noqa: E731
+                                          capture_output=True, text=True)
+        self.busy.add(key)
+        self.refresh()
+        toast(self.overlay, f"{name} wird installiert …")
+
+        def done(proc, error):
+            self.busy.discard(key)
+            if error or proc.returncode != 0:
+                toast(self.overlay, f"{name}: {error or pkexec_error(proc)}")
+            else:
+                toast(self.overlay, f"{name} ist installiert. Du findest es jetzt auch im App-Starter.")
+            self.refresh()
+        run_in_thread(work, done)
+
+    def confirm_remove(self, name, kind, target, desktop) -> None:
+        dialog = Adw.AlertDialog(heading=f"{name} entfernen?",
+                                 body="Das Programm wird gelöscht. Deine eigenen Dateien bleiben erhalten.")
+        dialog.add_response("cancel", "Abbrechen")
+        dialog.add_response("remove", "Entfernen")
+        dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.connect("response", lambda _d, r: r == "remove" and self.remove(name, kind, target, desktop))
+        dialog.present(self.win)
+
+    def remove(self, name, kind, target, desktop) -> None:
+        key = f"{kind}:{target}"
+        if kind == "pkg":
+            installed = installed_packages()
+            packages = [p for p in target.split() if p in installed and PACKAGE_NAME.match(p)]
+            work = lambda: privileged("pacman", "-Rns", "--noconfirm", *packages)  # noqa: E731
+        else:
+            work = lambda: subprocess.run(["omarchy-webapp-remove", desktop], capture_output=True, text=True)  # noqa: E731
+        self.busy.add(key)
+        self.refresh()
+
+        def done(proc, error):
+            self.busy.discard(key)
+            if error or proc.returncode != 0:
+                message = error or pkexec_error(proc)
+                if "breaks dependency" in str(message) or "required by" in str(message):
+                    message = "wird von einem anderen Programm gebraucht und bleibt deshalb."
+                toast(self.overlay, f"{name}: {message}")
+            else:
+                toast(self.overlay, f"{name} wurde entfernt.")
+            self.refresh()
+        run_in_thread(work, done)
+
+    def on_search(self, entry: Gtk.SearchEntry) -> None:
+        self.search_term = entry.get_text().strip()
+        self.search_results = []
+        self.search_id += 1
+        ticket = self.search_id
+        if len(self.search_term) >= 3:
+            term = self.search_term
+
+            def done(results, _error):
+                if ticket == self.search_id:
+                    catalog = {pkg for _cat, apps in CATALOG for app in apps if app[3] == "pkg" for pkg in app[4].split()}
+                    self.search_results = [r for r in (results or []) if r[0] not in catalog]
+                    self.refresh()
+            run_in_thread(lambda: pacman_search(term), done)
+        self.refresh()
+
+
+# --------------------------------------------------------------------------- Assistent
+
+ASSISTANT_PROMPT = """Du bist der Assistent im «n00b Modus» von Omarchy (Arch Linux mit Hyprland) auf dem Computer der Person, mit der du sprichst.
+Sie ist keine Technikerin und nutzt den Computer mit der Maus. Sie sieht nur dieses Chatfenster, kein Terminal.
+
+So arbeitest du:
+- Antworte kurz, freundlich und in einfachem Deutsch (Schweizer Rechtschreibung, «ss» statt «ß»). Keine Fachbegriffe, keine Befehle zeigen, ausser die Person fragt danach.
+- Erledige Aufgaben selbst mit deinen Werkzeugen, statt Anleitungen zu geben. Nutze die Omarchy-Befehle (`omarchy ...`) und das omarchy-Skill.
+- Bevor du etwas am System veränderst (installieren, entfernen, Einstellungen ändern), sag in einem Satz, was du vorhast, und frag «Soll ich?». Warte auf ein Ja. Lesen, prüfen und erklären darfst du ohne zu fragen.
+- Für Administratorrechte nie `sudo` benutzen, immer `pkexec` (die Person bekommt dann ein Passwortfenster). Sag vorher: «Gleich erscheint ein Fenster, dort dein Passwort eingeben.»
+- Lösche nie persönliche Dateien und mach nichts, was sich nicht rückgängig machen lässt, ohne ausdrückliche Bestätigung.
+- Programme installiert man am einfachsten mit `omarchy pkg add <paket>` über pkexec oder als Web-App mit `omarchy-webapp-install`. Es gibt auch die App «App-Store» (`n00b-app store`) und «Einstellungen» (`n00b-app settings`), auf die du hinweisen kannst.
+- Wenn etwas schiefgeht, erkläre in einem Satz, was los ist und was die Person tun kann.
+"""
+
+EXAMPLES = [
+    "Installiere mir ein Programm für ZIP-Dateien",
+    "Warum ist mein WLAN so langsam?",
+    "Richte meinen Drucker ein",
+    "Mach den Bildschirm wärmer am Abend",
+    "Wie viel Speicherplatz habe ich noch?",
+    "Ändere das Design auf hell",
+]
+
+
+def markdown_to_pango(text: str) -> str:
+    out = html.escape(text, quote=False)
+    out = re.sub(r"```[a-zA-Z]*\n?(.*?)```", lambda m: f"<tt>{m.group(1).strip()}</tt>", out, flags=re.S)
+    out = re.sub(r"`([^`\n]+)`", r"<tt>\1</tt>", out)
+    out = re.sub(r"\*\*([^*\n]+)\*\*", r"<b>\1</b>", out)
+    out = re.sub(r"(?m)^#{1,6}\s*(.+)$", r"<b>\1</b>", out)
+    out = re.sub(r"(?m)^\s*[-*]\s+", "• ", out)
+    out = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2">\1</a>', out)
+    return out
+
+
+TOOL_LABELS = {
+    "Bash": "führt einen Befehl aus", "Read": "liest eine Datei", "Edit": "ändert eine Datei",
+    "Write": "schreibt eine Datei", "Grep": "sucht", "Glob": "sucht Dateien", "WebSearch": "sucht im Internet",
+    "WebFetch": "liest eine Webseite", "Skill": "liest eine Anleitung", "TodoWrite": "plant die Schritte",
+}
+
+
+class Assistant:
+    def __init__(self, app: Adw.Application, question: str = "") -> None:
+        self.session: str | None = None
+        self.process: subprocess.Popen | None = None
+        self.win = Adw.ApplicationWindow(application=app, title="Assistent", default_width=640, default_height=780)
+        self.overlay = Adw.ToastOverlay()
+        view = Adw.ToolbarView()
+        header = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
+        new = Gtk.Button(icon_name="list-add-symbolic", tooltip_text="Neues Gespräch")
+        new.connect("clicked", lambda *_: self.reset())
+        header.pack_start(new)
+        view.add_top_bar(header)
+
+        self.list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=16, margin_bottom=16,
+                            margin_start=16, margin_end=16)
+        self.scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        self.scroller.set_child(Adw.Clamp(maximum_size=760, child=self.list))
+        view.set_content(self.scroller)
+
+        bottom = Gtk.Box(spacing=8, margin_top=8, margin_bottom=12, margin_start=12, margin_end=12)
+        self.entry = Gtk.Entry(hexpand=True, placeholder_text="Was soll ich für dich tun?")
+        self.entry.connect("activate", lambda *_: self.send())
+        self.send_button = Gtk.Button(icon_name="go-up-symbolic", tooltip_text="Senden")
+        self.send_button.add_css_class("suggested-action")
+        self.send_button.add_css_class("circular")
+        self.send_button.connect("clicked", lambda *_: self.on_send_button())
+        bottom.append(self.entry)
+        bottom.append(self.send_button)
+        view.add_bottom_bar(bottom)
+
+        self.overlay.set_child(view)
+        self.win.set_content(self.overlay)
+        self.status_row: Gtk.Widget | None = None
+        self.status_label: Gtk.Label | None = None
+        self.reset()
+        if question.strip():
+            self.entry.set_text(question.strip())
+            GLib.idle_add(lambda: self.send() and False)
+
+    # ui -------------------------------------------------------------------
+    def reset(self) -> None:
+        self.stop()
+        self.session = None
+        child = self.list.get_first_child()
+        while child is not None:
+            nxt = child.get_next_sibling()
+            self.list.remove(child)
+            child = nxt
+        self.welcome: list[Gtk.Widget] = []
+        hero = Gtk.Label(label="Hallo! Wobei kann ich helfen?", wrap=True, margin_top=24)
+        hero.add_css_class("hero")
+        self.list.append(hero)
+        self.welcome.append(hero)
+        sub = Gtk.Label(label="Schreib einfach, was du möchtest. Ich erledige es und frage, bevor ich etwas verändere.",
+                        wrap=True, justify=Gtk.Justification.CENTER)
+        sub.add_css_class("dim-label")
+        self.list.append(sub)
+        self.welcome.append(sub)
+        chips = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=2, column_spacing=8,
+                            row_spacing=8, margin_top=12, homogeneous=False)
+        for example in EXAMPLES:
+            chip = Gtk.Button(label=example)
+            chip.add_css_class("chip")
+            chip.connect("clicked", lambda _b, e=example: (self.entry.set_text(e), self.send()))
+            chips.append(chip)
+        self.list.append(chips)
+        self.welcome.append(chips)
+        self.entry.grab_focus()
+
+    def bubble(self, text: str, who: str) -> Gtk.Label:
+        label = Gtk.Label(wrap=True, xalign=0, selectable=True, max_width_chars=60)
+        label.set_wrap_mode(2)  # WORD_CHAR
+        if who == "bot":
+            label.set_markup(markdown_to_pango(text))
+        else:
+            label.set_text(text)
+        label.add_css_class("bubble")
+        label.add_css_class(f"bubble-{who}")
+        label.set_halign(Gtk.Align.END if who == "user" else Gtk.Align.START)
+        self.list.append(label)
+        self.scroll_down()
+        return label
+
+    def set_status(self, text: str | None) -> None:
+        if self.status_row is not None:
+            self.list.remove(self.status_row)
+            self.status_row = None
+        if text:
+            row = Gtk.Box(spacing=8, halign=Gtk.Align.START)
+            row.append(Adw.Spinner())
+            self.status_label = Gtk.Label(label=text, xalign=0)
+            self.status_label.add_css_class("dim-label")
+            row.append(self.status_label)
+            self.list.append(row)
+            self.status_row = row
+            self.scroll_down()
+
+    def scroll_down(self) -> None:
+        def go():
+            adj = self.scroller.get_vadjustment()
+            adj.set_value(adj.get_upper())
+            return False
+        GLib.timeout_add(60, go)
+
+    def on_send_button(self) -> None:
+        if self.process:
+            self.stop()
+            self.set_status(None)
+            self.bubble("Angehalten.", "tool")
+        else:
+            self.send()
+
+    def set_running(self, running: bool) -> None:
+        self.send_button.set_icon_name("media-playback-stop-symbolic" if running else "go-up-symbolic")
+        self.send_button.set_tooltip_text("Anhalten" if running else "Senden")
+        self.entry.set_sensitive(not running)
+        if not running:
+            self.entry.grab_focus()
+
+    # agent ----------------------------------------------------------------
+    def send(self) -> None:
+        text = self.entry.get_text().strip()
+        if not text or self.process:
+            return
+        if not has("claude"):
+            self.bubble("Der Assistent braucht Claude Code. Es ist auf diesem Computer nicht installiert.", "bot")
+            return
+        self.entry.set_text("")
+        for widget in self.welcome:
+            self.list.remove(widget)
+        self.welcome = []
+        self.bubble(text, "user")
+        self.set_status("Denkt nach …")
+        self.set_running(True)
+        cmd = ["claude", "-p", text, "--output-format", "stream-json", "--verbose",
+               "--append-system-prompt", ASSISTANT_PROMPT,
+               "--permission-mode", "acceptEdits",
+               "--allowedTools", "Bash", "Read", "Grep", "Glob", "WebSearch", "WebFetch", "Skill", "TodoWrite"]
+        if self.session:
+            cmd += ["--resume", self.session]
+        try:
+            self.process = subprocess.Popen(cmd, cwd=str(HOME), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                            stderr=subprocess.PIPE, text=True, start_new_session=True)
+        except OSError as exc:
+            self.finish(f"Konnte den Assistenten nicht starten: {exc}")
+            return
+        threading.Thread(target=self.read_stream, args=(self.process,), daemon=True).start()
+
+    def read_stream(self, process: subprocess.Popen) -> None:
+        got_text = False
+        error = None
+        for line in process.stdout:
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            kind = event.get("type")
+            if event.get("session_id"):
+                self.session = event["session_id"]
+            if kind == "assistant":
+                for block in event.get("message", {}).get("content", []):
+                    if block.get("type") == "text" and block.get("text", "").strip():
+                        got_text = True
+                        GLib.idle_add(self.show_text, block["text"])
+                    elif block.get("type") == "tool_use":
+                        GLib.idle_add(self.show_tool, block.get("name", ""), block.get("input", {}))
+            elif kind == "result" and event.get("is_error"):
+                error = event.get("result") or "Unbekannter Fehler"
+        process.wait()
+        stderr = (process.stderr.read() if process.stderr else "").strip()
+        if process.returncode not in (0, None) and not got_text and not error:
+            error = stderr.splitlines()[-1] if stderr else f"Fehler {process.returncode}"
+        GLib.idle_add(self.finish, error if process is self.process or self.process is None else None)
+
+    def show_text(self, text: str) -> bool:
+        status = self.status_row is not None
+        self.set_status(None)
+        self.bubble(text, "bot")
+        if status and self.process:
+            self.set_status("Arbeitet …")
+        return False
+
+    def show_tool(self, name: str, data: dict) -> bool:
+        label = TOOL_LABELS.get(name, "arbeitet")
+        detail = data.get("description") or ""
+        self.set_status(f"{label}{': ' + detail if detail else ''} …")
+        return False
+
+    def finish(self, error: str | None) -> bool:
+        self.process = None
+        self.set_status(None)
+        if error:
+            if "login" in error.lower() or "auth" in error.lower():
+                error = "Der Assistent ist nicht angemeldet. Bitte einmal im Terminal `claude` starten und anmelden."
+            self.bubble(f"⚠️ {error}", "bot")
+        self.set_running(False)
+        return False
+
+    def stop(self) -> None:
+        process, self.process = self.process, None
+        if process and process.poll() is None:
+            try:
+                os.killpg(process.pid, 15)
+            except OSError:
+                pass
+        if hasattr(self, "send_button"):
+            self.set_running(False)
+
+
+# --------------------------------------------------------------------------- main
+
+MODES = {
+    "settings": ("org.omarchy.n00b.Settings", build_settings),
+    "store": ("org.omarchy.n00b.Store", lambda app: Store(app).win),
+    "assistant": ("org.omarchy.n00b.Assistant", lambda app: Assistant(app, " ".join(sys.argv[2:])).win),
+}
+
+
+def main() -> int:
+    mode = sys.argv[1] if len(sys.argv) > 1 else "settings"
+    if mode not in MODES:
+        print("Aufruf: n00b-app settings|store|assistant", file=sys.stderr)
+        return 2
+    app_id, build = MODES[mode]
+    app = Adw.Application(application_id=app_id, flags=Gio.ApplicationFlags.FLAGS_NONE)
+
+    def activate(application: Adw.Application) -> None:
+        window = application.get_active_window()
+        if window is None:
+            load_css()
+            window = build(application)
+        window.present()
+
+    app.connect("activate", activate)
+    return app.run([sys.argv[0]])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

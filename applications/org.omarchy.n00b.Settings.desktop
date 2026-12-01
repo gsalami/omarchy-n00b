@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Einstellungen
+Comment=WLAN, Bluetooth, Ton, Bildschirm, Drucker, Design
+Exec=n00b-app settings
+Icon=org.gnome.Settings
+Terminal=false
+StartupWMClass=org.omarchy.n00b.Settings
+Categories=Settings;
+Keywords=einstellungen;settings;wlan;wifi;bluetooth;ton;drucker;systemsteuerung;

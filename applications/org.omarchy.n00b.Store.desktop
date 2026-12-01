@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=App-Store
+Comment=Programme mit einem Klick installieren und entfernen
+Exec=n00b-app store
+Icon=org.gnome.Software
+Terminal=false
+StartupWMClass=org.omarchy.n00b.Store
+Categories=System;PackageManager;
+Keywords=apps;programme;installieren;store;software;
