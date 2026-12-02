@@ -151,6 +151,27 @@ DOCK_EDITS = [
 """),
     ("  readonly property var defaultDockConfig: shell && shell.defaultsConfig && shell.defaultsConfig.dock ? shell.defaultsConfig.dock : ({})\n",
      "  readonly property var defaultDockConfig: shell && shell.defaultsConfig && shell.defaultsConfig.dock ? shell.defaultsConfig.dock : n00bDefaultDock\n"),
+    # A copied plugin is not handed the shell's app library either (only menu plugins get
+    # it), so a click on an app would do nothing. Launch it the way the app library does.
+    ("  function launchEntry(entry) {\n    if (entry && root.appLibrary) root.appLibrary.launch(entry.id, entry.name)\n  }\n",
+     """  function launchEntry(entry) {
+    if (!entry) return
+    if (root.appLibrary) {
+      root.appLibrary.launch(entry.id, entry.name)
+      return
+    }
+    // n00b: no app library for a copied dock, so start the app like the app library would
+    var id = String(entry.id || "")
+    if (!id) return
+    if (entry.runInTerminal) {
+      var words = (entry.command || []).filter(function(word) { return !/^%[a-zA-Z]$/.test(String(word)) })
+      if (words.length > 0)
+        Util.execDetached("omarchy-launch-tui " + words.map(function(word) { return Util.shellQuote(word) }).join(" "))
+      return
+    }
+    Util.execDetached("uwsm-app -- gtk-launch " + Util.shellQuote(id + ".desktop"))
+  }
+"""),
 ]
 
 

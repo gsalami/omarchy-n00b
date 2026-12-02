@@ -18,6 +18,8 @@ Alles Agentische bleibt, nur die Bedienung wird mausfreundlich.
 - Rechtsklick zeigt zusätzlich die Kurzbefehle der App (z. B. «Aktuelles Fenster ablegen»)
 - Dafür eine angepasste Kopie von Omarchys Dock (`dock/n00b-dock`, `dock/patch.py`), die nach jedem
   Omarchy-Update neu erzeugt wird (Hook `post-update.d`). Passt die Anpassung nicht mehr, bleibt das Original-Dock.
+  Die Kopie startet Apps selbst, denn Omarchy gibt einer kopierten Dock-Erweiterung keinen Zugriff
+  auf den App-Starter. Änderungen an der Kopie wirken erst nach `omarchy restart shell`.
 
 **Drei Apps** (`n00b-app`) und **Bildschirmfoto**
 - **Einstellungen**: grosse Kacheln für WLAN, Bluetooth, Ton, Bildschirm, Drucker, Scanner,
@@ -150,6 +152,11 @@ aufliegende Handballen dann den Zeiger. Darum, nur für das eingebaute MacBook-T
 - **Zeiger etwas träger**: Empfindlichkeit −0.3 statt 0 (`hypr/n00b-trackpad.lua`, wirkt sofort).
 Gilt unabhängig vom Ein/aus-Schalter. Zu träge oder werden Finger ignoriert: die Zahlen in den
 beiden Dateien anpassen.
+
+## Tasten wiederholen langsamer
+Eine gedrückte Taste wiederholt erst nach 0,8 Sekunden und dann 12-mal pro Sekunde (Omarchy:
+0,25 Sekunden, 40-mal), damit ein etwas zu langer Tastendruck keine doppelten Buchstaben gibt
+(`hypr/n00b-trackpad.lua`, wirkt sofort, in schon offenen Terminals erst nach dem Neuöffnen).
 
 ## Dreimal «a»
 Dreimal schnell hintereinander «a» drücken öffnet den Assistenten, überall. Die drei «a» werden
