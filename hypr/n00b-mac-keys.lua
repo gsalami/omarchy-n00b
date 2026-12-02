@@ -194,6 +194,9 @@ add("SUPER + SHIFT + TAB", "Vorherige App (⇧⌘Tab)", switcher("app", false))
 -- code:49 is the key left of Y on the Swiss Mac keyboard (< and >)
 add("SUPER + code:49", "Nächstes Fenster der App (⌘<)", switcher("window", true))
 add("SUPER + SHIFT + code:49", "Vorheriges Fenster der App (⇧⌘<)", switcher("window", false))
+-- ⌃S: the Ablage (scratchpad) with one easy chord. Free, since ⌘S is «save» here: it reaches
+-- apps as a sent Ctrl+S, which goes to the window directly and does not hit this bind.
+add("CTRL + S", "Ablage ein- und ausblenden (⌃S)", hl.dsp.workspace.toggle_special("scratchpad"))
 add("SUPER + CTRL + F", "Vollbild (⌃⌘F)", omarchy("SUPER + F"))
 add("SUPER + CTRL + Q", "Bildschirm sperren (⌃⌘Q)", omarchy("SUPER + CTRL + L"))
 add("SUPER + ALT + ESCAPE", "Programm sofort beenden: Fenster anklicken (⌥⌘Esc)", hl.dsp.exec_cmd("hyprctl kill"))

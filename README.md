@@ -66,6 +66,7 @@ vorherigen Änderung offen waren, bleiben unverändert, weil ihre Startgrösse n
 ## Ablage (Scratchpad)
 Omarchys Scratchpad heisst im n00b Modus «Ablage»: ein Platz für Fenster, die man griffbereit
 haben will, ohne dass sie im Weg sind (Notizen, Assistent, Rechner …).
+- **⌃S** (Ctrl + S): Ablage ein- und ausblenden
 - Knopf **⤓** in jeder Titelleiste: Fenster in die Ablage legen, dort gedrückt holt es zurück
 - **Ablage** im Dock: ein- und ausblenden; Rechtsklick: aktuelles Fenster ablegen, alle zurückholen
 - Omarchy-Menü › n00b Modus › Ablage: dasselbe als Menü
